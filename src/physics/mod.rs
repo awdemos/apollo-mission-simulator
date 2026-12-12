@@ -6,8 +6,6 @@ pub struct PhysicsPlugin;
 impl Plugin for PhysicsPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(OrbitalParameters::default())
-            .add_systems(Update, update_orbital_mechanics.run_if(in_state(crate::game_state::AppState::InGame)))
-            .add_systems(Update, apply_gravity.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, player_launch_input.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, update_rocket_physics.run_if(in_state(crate::game_state::AppState::InGame)));
     }
@@ -33,44 +31,6 @@ impl Default for OrbitalParameters {
             earth_radius: 10.0,
             moon_distance: 603.4,
         }
-    }
-}
-
-#[derive(Component)]
-pub struct OrbitalBody {
-    pub mass: f64,
-    pub velocity: Vec3,
-    pub position: Vec3,
-}
-
-fn update_orbital_mechanics(
-    time: Res<Time>,
-    time_scale: Res<crate::TimeScale>,
-    mut query: Query<(&mut Transform, &mut OrbitalBody)>,
-) {
-    let dt = time.delta_seconds() * time_scale.multiplier;
-    for (mut transform, mut body) in query.iter_mut() {
-        let velocity = body.velocity;
-        body.position += velocity * dt;
-        transform.translation = body.position;
-    }
-}
-
-fn apply_gravity(
-    params: Res<OrbitalParameters>,
-    mut query: Query<(&mut OrbitalBody, &Transform)>,
-) {
-    let earth_pos = Vec3::ZERO;
-    
-    for (mut body, transform) in query.iter_mut() {
-        let to_earth = earth_pos - transform.translation;
-        let distance = to_earth.length().max(1.0);
-        
-        let g = (params.gravitational_constant * params.earth_mass) as f32;
-        let force_magnitude = g / (distance * distance);
-        let force = to_earth.normalize() * force_magnitude;
-        
-        body.velocity += force * 0.016;
     }
 }
 

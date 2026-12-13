@@ -158,7 +158,15 @@ fn init_virtual_agc(mut state: ResMut<AgcState>) {
     state.virtual_agc = Some(agc);
 }
 
-fn step_agc(mut state: ResMut<AgcState>) {
+/// AGC engine cycles per rendered frame at TimeScale 1.0. One `agc.step()`
+/// is exactly one machine cycle (virtualagc agc_engine.c), and the real AGC
+/// executes ~10^4-10^5 cycles/s, which at 60 fps is ~200-1700 cycles/frame;
+/// 600 sits mid-range so the ROM runs at a realistic rate at 1x.
+const AGC_CYCLES_PER_FRAME: f32 = 600.0;
+/// Hard cap so high time warp can't stall the frame in the engine loop.
+const AGC_MAX_CYCLES_PER_FRAME: u32 = 6_000;
+
+fn step_agc(time_scale: Res<crate::TimeScale>, mut state: ResMut<AgcState>) {
     let keys: Vec<DskyKey> = state.key_buffer.drain(..).collect();
     
     if let Some(ref mut agc) = state.virtual_agc {
@@ -170,7 +178,15 @@ fn step_agc(mut state: ResMut<AgcState>) {
             agc.queue_key(key);
         }
 
-        agc.step();
+        // Step proportional to the simulation time scale instead of one
+        // cycle per frame: at 1x/60fps a single step ran Comanche055 ~1000x
+        // slower than the real vehicle and decoupled further at 100x warp.
+        let cycles = (time_scale.multiplier * AGC_CYCLES_PER_FRAME)
+            .round()
+            .clamp(1.0, AGC_MAX_CYCLES_PER_FRAME as f32) as u32;
+        for _ in 0..cycles {
+            agc.step();
+        }
 
         // Pull the AGC's channel output (display digits, annunciators,
         // lights) into the DSKY tracker and release the momentary PRO line.

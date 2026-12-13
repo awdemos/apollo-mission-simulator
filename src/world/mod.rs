@@ -71,6 +71,16 @@ pub const LAUNCH_SITE_LAT: f32 = 28.6082_f32.to_radians();
 pub const LAUNCH_SITE_LON: f32 = -80.6040_f32.to_radians();
 pub const EARTH_RADIUS: f32 = 10.0;
 
+// Telemetry scaling. The sim runs in game units: EARTH_RADIUS = 10 units
+// ~ 6371 km, and the orbital tuning (OrbitalParameters: G = 0.01,
+// M_earth = 400) makes a surface-grazing circular orbit run at
+// v_circ = sqrt(G*M/r) = sqrt(0.01*400/10) = 0.6325 units/s ~ 7.9 km/s.
+// Readouts convert through these so the km / km/s labels on screen are
+// honest instead of mislabelled game units.
+pub const GAME_UNIT_TO_KM: f32 = 6371.0 / 10.0;
+/// 7.9 / 0.6325 (f32::sqrt is not const, so the quotient is a literal)
+pub const GAME_UNIT_VELOCITY_TO_KMS: f32 = 12.49;
+
 fn spawn_earth(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,

@@ -71,6 +71,14 @@ fn update_rocket_physics(
 ) {
     let dt = (time.delta_seconds() * time_scale.multiplier) as f64;
     for (transform, mut spacecraft, mut controller) in query.iter_mut() {
+        let pos = transform.translation;
+        let up = pos.normalize();
+        // Altitude is maintained for every vessel, not just the Saturn V:
+        // gating it meant any other vessel's telemetry readout froze at its
+        // last value (e.g. after staging).
+        let altitude = pos.length() as f64 - params.earth_radius - spacecraft.height_offset as f64;
+        spacecraft.altitude = altitude.max(0.0) as f32;
+
         if spacecraft.vessel_type != crate::spacecraft::VesselType::SaturnV {
             continue;
         }
@@ -81,10 +89,6 @@ fn update_rocket_physics(
             }
         }
         let t = controller.mission_time as f64;
-        let pos = transform.translation;
-        let up = pos.normalize();
-        let altitude = pos.length() as f64 - params.earth_radius - spacecraft.height_offset as f64;
-        spacecraft.altitude = altitude.max(0.0) as f32;
         let surface_g = 0.04f32;
         let g = surface_g * (params.earth_radius as f32 / pos.length()).powi(2);
         match controller.state {

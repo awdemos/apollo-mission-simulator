@@ -2,7 +2,6 @@ pub const CM_HEIGHT: f32 = 3.48;
 pub const CM_BASE_DIAMETER: f32 = 3.91;
 pub const CM_BASE_RADIUS: f32 = CM_BASE_DIAMETER / 2.0;
 pub const CM_TOP_RADIUS: f32 = 0.6;
-pub const CM_CONICAL_HALF_ANGLE_DEG: f32 = 33.0;
 
 pub const PV_HEIGHT: f32 = 3.23;
 pub const FLOOR_Y: f32 = 0.15;
@@ -47,20 +46,10 @@ pub const FDAI_SPHERE_RADIUS: f32 = 0.11;
 pub const TIMER_WIDTH: f32 = 0.35;
 pub const TIMER_HEIGHT: f32 = 0.14;
 
-pub const RHC_RADIUS: f32 = 0.035;
-pub const RHC_LENGTH: f32 = 0.12;
-pub const THC_RADIUS: f32 = 0.03;
-pub const THC_LENGTH: f32 = 0.1;
-
 pub const SWITCH_RADIUS: f32 = 0.02;
 pub const SWITCH_HEIGHT: f32 = 0.05;
 pub const BREAKER_RADIUS: f32 = 0.015;
 pub const BREAKER_HEIGHT: f32 = 0.04;
-
-pub const INTERIOR_LIGHT_INTENSITY: f32 = 200_000.0;
-pub const OVERHEAD_LIGHT_INTENSITY: f32 = 150_000.0;
-pub const INTERIOR_LIGHT_RANGE: f32 = 10.0;
-pub const OVERHEAD_LIGHT_RANGE: f32 = 12.0;
 
 pub const CAMERA_MOVE_SPEED: f32 = 3.0;
 pub const CAMERA_LOOK_SPEED: f32 = 0.008;

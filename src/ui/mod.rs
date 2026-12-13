@@ -33,7 +33,6 @@ pub struct UiState {
     pub show_radio: bool,
     pub show_planning: bool,
     pub show_log: bool,
-    pub selected_mission: String,
     pub radio_input: String,
 }
 

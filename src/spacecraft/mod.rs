@@ -44,6 +44,9 @@ pub enum LaunchState {
     Translunar,
 }
 
+/// Historical burn-stage names keep their mission-document snake_case
+/// (SIC_Burn, SIVB_Burn1, ...); the naming lint is intentionally silenced.
+#[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaunchStage {
     FullStack,
@@ -63,7 +66,6 @@ pub struct LaunchController {
 
 #[derive(Component, Debug, Clone)]
 pub struct SwingArm {
-    pub arm_index: u32,
     pub retracted: f32,
     pub tower_offset: f32,
     pub arm_length: f32,
@@ -1057,213 +1059,17 @@ fn spawn_saturn_v(
                 ..default()
             });
         }
-        y += LES_HEIGHT;
 
     });
 
     let interior = spawn_cm_interior(commands, meshes, materials, _cache, saturn_v);
     crate::cm_equipment::spawn_equipment_bays(commands, meshes, materials, interior);
 }
-pub fn spawn_command_module(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
-    position: Vec3,
-) -> Entity {
-    let cone = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.85, 0.85, 0.8),
-        metallic: 0.4,
-        perceptual_roughness: 0.4,
-        ..default()
-    });
-    let cylinder = meshes.add(Cylinder::new(1.9, 3.0));
-    let _cone_mesh = meshes.add(Cone { radius: 1.9, height: 3.5 });
-    commands.spawn((
-        PbrBundle {
-            mesh: cylinder,
-            material: cone.clone(),
-            transform: Transform::from_translation(position),
-            ..default()
-        },
-        Spacecraft {
-            vessel_type: VesselType::CommandModule,
-            velocity: Vec3::ZERO,
-            altitude: 0.0,
-            height_offset: 0.0,
-        },
-        Name::new("Command Module"),
-    )).id()
-}
-pub fn spawn_lunar_module(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
-    position: Vec3,
-) -> Entity {
-    let gold = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.75, 0.65, 0.25),
-        metallic: 0.8,
-        perceptual_roughness: 0.25,
-        ..default()
-    });
-    let silver = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.72, 0.72, 0.75),
-        metallic: 0.85,
-        perceptual_roughness: 0.15,
-        ..default()
-    });
-    let black = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.1, 0.1, 0.1),
-        metallic: 0.3,
-        perceptual_roughness: 0.5,
-        ..default()
-    });
-    let foil = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.85, 0.78, 0.45),
-        metallic: 0.95,
-        perceptual_roughness: 0.1,
-        ..default()
-    });
-    
-    let lm = commands.spawn((
-        SpatialBundle {
-            transform: Transform::from_translation(position),
-            ..default()
-        },
-        Spacecraft {
-            vessel_type: VesselType::LunarModule,
-            velocity: Vec3::ZERO,
-            altitude: 0.0,
-            height_offset: 0.0,
-        },
-        Name::new("Lunar Module (Eagle)"),
-    )).id();
-    
-    commands.entity(lm).with_children(|parent| {
-        let desc_frame = meshes.add(Cuboid::new(3.2, 0.3, 3.9));
-        parent.spawn(PbrBundle {
-            mesh: desc_frame,
-            material: silver.clone(),
-            transform: Transform::from_xyz(0.0, 0.15, 0.0),
-            ..default()
-        });
-        
-        let tank1 = meshes.add(Sphere::new(0.65));
-        parent.spawn(PbrBundle {
-            mesh: tank1.clone(),
-            material: silver.clone(),
-            transform: Transform::from_xyz(-0.8, 0.5, 0.6),
-            ..default()
-        });
-        let tank2 = meshes.add(Sphere::new(0.65));
-        parent.spawn(PbrBundle {
-            mesh: tank2,
-            material: silver.clone(),
-            transform: Transform::from_xyz(0.8, 0.5, -0.6),
-            ..default()
-        });
-        
-        let desc_engine = meshes.add(Cone { radius: 0.7, height: 1.2 });
-        parent.spawn(PbrBundle {
-            mesh: desc_engine,
-            material: black.clone(),
-            transform: Transform::from_xyz(0.0, -0.4, 0.0),
-            ..default()
-        });
-        
-        let cabin = meshes.add(Cuboid::new(2.7, 2.1, 3.2));
-        parent.spawn(PbrBundle {
-            mesh: cabin,
-            material: gold.clone(),
-            transform: Transform::from_xyz(0.0, 1.4, 0.0),
-            ..default()
-        });
-        
-        let window = meshes.add(Cuboid::new(0.4, 0.3, 0.05));
-        parent.spawn(PbrBundle {
-            mesh: window.clone(),
-            material: foil.clone(),
-            transform: Transform::from_xyz(0.0, 1.8, 1.62),
-            ..default()
-        });
-        parent.spawn(PbrBundle {
-            mesh: window,
-            material: foil.clone(),
-            transform: Transform::from_xyz(0.0, 1.8, -1.62),
-            ..default()
-        });
-        
-        let hatch = meshes.add(Cylinder::new(0.5, 0.15));
-        parent.spawn(PbrBundle {
-            mesh: hatch,
-            material: silver.clone(),
-            transform: Transform::from_xyz(0.0, 2.55, 0.0),
-            ..default()
-        });
-        
-        let asc_engine = meshes.add(Cone { radius: 0.4, height: 0.8 });
-        parent.spawn(PbrBundle {
-            mesh: asc_engine,
-            material: black.clone(),
-            transform: Transform::from_xyz(0.0, 0.5, 0.0),
-            ..default()
-        });
-        
-        let leg_strut = meshes.add(Cylinder::new(0.08, 2.8));
-        let foot_pad = meshes.add(Cylinder::new(0.35, 0.08));
-        for i in 0..4 {
-            let angle = (i as f32 / 4.0) * std::f32::consts::TAU + std::f32::consts::FRAC_PI_4;
-            let leg_x = angle.cos() * 2.8;
-            let leg_z = angle.sin() * 2.8;
-            parent.spawn(PbrBundle {
-                mesh: leg_strut.clone(),
-                material: silver.clone(),
-                transform: Transform::from_xyz(leg_x, -1.2, leg_z)
-                    .with_rotation(Quat::from_rotation_x(0.15)),
-                ..default()
-            });
-            parent.spawn(PbrBundle {
-                mesh: foot_pad.clone(),
-                material: silver.clone(),
-                transform: Transform::from_xyz(leg_x * 1.15, -2.5, leg_z * 1.15),
-                ..default()
-            });
-        }
-        
-        let rcs_quad = meshes.add(Cuboid::new(0.25, 0.25, 0.25));
-        for i in 0..4 {
-            let angle = (i as f32 / 4.0) * std::f32::consts::TAU;
-            let qx = angle.cos() * 1.8;
-            let qz = angle.sin() * 1.8;
-            parent.spawn(PbrBundle {
-                mesh: rcs_quad.clone(),
-                material: silver.clone(),
-                transform: Transform::from_xyz(qx, 1.2, qz),
-                ..default()
-            });
-        }
-        
-        let radar = meshes.add(Cylinder::new(0.25, 0.4));
-        parent.spawn(PbrBundle {
-            mesh: radar,
-            material: silver.clone(),
-            transform: Transform::from_xyz(0.0, -0.5, 1.2)
-                .with_rotation(Quat::from_rotation_x(-0.3)),
-            ..default()
-        });
-    });
-    lm
-}
 #[derive(Component)]
 pub struct CmInterior;
 
 #[derive(Component)]
-pub struct InteriorLight {
-    pub local_offset: Vec3,
-}
-
-#[derive(Component)]
-pub struct LaunchPad;
+pub struct InteriorLight;
 fn spawn_cm_interior(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
@@ -1408,9 +1214,7 @@ fn spawn_cm_interior(
                 transform: Transform::from_xyz(0.0, cm_y_center + SATURN_V_SCALE * (CONSOLE_Y + 0.4), SATURN_V_SCALE * -0.3),
                 ..default()
             },
-            InteriorLight {
-                local_offset: Vec3::new(0.0, CONSOLE_Y + 0.4, -0.3),
-            },
+            InteriorLight,
         ));
         parent.spawn((
             PointLightBundle {
@@ -1424,9 +1228,7 @@ fn spawn_cm_interior(
                 transform: Transform::from_xyz(0.0, cm_y_center + SATURN_V_SCALE * (CEILING_Y * 0.7), 0.0),
                 ..default()
             },
-            InteriorLight {
-                local_offset: Vec3::new(0.0, CEILING_Y * 0.7, 0.0),
-            },
+            InteriorLight,
         ));
         parent.spawn((
             PointLightBundle {
@@ -1440,9 +1242,7 @@ fn spawn_cm_interior(
                 transform: Transform::from_xyz(0.0, cm_y_center + SATURN_V_SCALE * (FLOOR_Y + 0.8), SATURN_V_SCALE * 0.4),
                 ..default()
             },
-            InteriorLight {
-                local_offset: Vec3::new(0.0, FLOOR_Y + 0.8, 0.4),
-            },
+            InteriorLight,
         ));
     });
     

@@ -77,6 +77,10 @@ impl Fault {
     }
 }
 
+/// Historical Apollo fault names keep their procedure-sheet snake_case
+/// (MainBusA_Failure, O2Tank2_Rupture, ...). The naming lint is
+/// intentionally silenced rather than renaming fault-catalog data.
+#[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FaultId {
     // Electrical
@@ -1272,7 +1276,7 @@ mod fault_cascade_tests {
 
     #[test]
     fn fault_time_critical_when_limit_set() {
-        let mut fault = Fault::new(
+        let fault = Fault::new(
             FaultId::O2Tank2_Rupture,
             FaultSeverity::Catastrophic,
             FaultCategory::LifeSupport,
@@ -1581,7 +1585,6 @@ mod fault_cascade_tests {
     #[test]
     fn apollo12_lightning_strike() {
         let mut mgr = FaultManager::default();
-        let t_launch: f64 = 0.0;
         let t_strike: f64 = 36.5;
 
         mgr.trigger_fault(FaultId::MainBusA_Failure, t_strike);

@@ -512,4 +512,67 @@ mod tests {
         // phase 0 step 0 is "align-imu", not "stage1-sep" -> untouched
         assert_eq!(app.world().resource::<MissionState>().step_index, 0);
     }
+
+    #[test]
+    fn timeline_fires_full_apollo11_sequence_in_order() {
+        // Every MET mark the launch checklist promises (T+168s stage sep,
+        // T+170s S-II ignite, T+480s staging, T+482s S-IVB ignite, T+680s
+        // orbit insertion) fires exactly once, in order, and the action
+        // events carry the same sequence.
+        let mut app = App::new();
+        // Collector drains the timeline's action events each frame so the
+        // test can assert on fire order (Bevy 0.14 has no World::read_message).
+        fn collect(
+            mut events: EventReader<MissionActionEvent>,
+            mut order: ResMut<FiredOrder>,
+        ) {
+            for e in events.read() {
+                order.0.push(e.action.clone());
+            }
+        }
+        #[derive(Resource, Default)]
+        struct FiredOrder(Vec<String>);
+        app.add_event::<MissionActionEvent>()
+            .init_resource::<MissionState>()
+            .init_resource::<MissionTimeline>()
+            .init_resource::<FiredOrder>()
+            .add_systems(Update, (update_mission_timeline, collect));
+        app.insert_resource(MissionState {
+            mission_id: "apollo11".to_string(),
+            phase_index: 0,
+            step_index: 0,
+            mission_time: 167.0,
+            is_running: true,
+            log: vec![],
+        });
+
+        // Sweep MET 167 -> 681 in 1-second frames so each mark is crossed
+        // exactly once; record every action event the timeline emits.
+        for met in 167..=681u32 {
+            app.world_mut().resource_mut::<MissionState>().mission_time = met as f64;
+            app.update();
+        }
+        let fired_order = app.world().resource::<FiredOrder>().0.clone();
+
+        assert_eq!(
+            fired_order,
+            vec![
+                "stage1-sep",
+                "stage2-ignite",
+                "stage2-sep",
+                "stage3-ignite",
+                "orbit-insertion",
+            ],
+            "each promised mark must fire exactly once, in MET order"
+        );
+        assert_eq!(app.world().resource::<MissionTimeline>().fired.len(), 5);
+
+        // Frames past the last mark must not re-fire anything.
+        for met in 682..=700u32 {
+            app.world_mut().resource_mut::<MissionState>().mission_time = met as f64;
+            app.update();
+        }
+        assert_eq!(app.world().resource::<FiredOrder>().0.len(), 5);
+        assert_eq!(app.world().resource::<MissionTimeline>().fired.len(), 5);
+    }
 }

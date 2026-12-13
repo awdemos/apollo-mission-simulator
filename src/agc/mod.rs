@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use bevy_egui::{egui, EguiContexts, EguiPlugin, EguiSet};
-use crate::virtual_agc::{VirtualAgc, AgcChannel, DskyKey, key_to_channel_value};
+use crate::virtual_agc::{VirtualAgc, DskyKey};
 use crate::panels::{PanelInteraction, DskyDisplay, DskyDigit, DskySign, DskyKeyType};
 use std::path::Path;
 use chrono::Timelike;
@@ -125,7 +125,13 @@ pub enum EntryMode {
 }
 
 fn init_virtual_agc(mut state: ResMut<AgcState>) {
-    let mut agc = VirtualAgc::new();
+    let mut agc = match VirtualAgc::new() {
+        Ok(agc) => agc,
+        Err(e) => {
+            warn!("Failed to allocate AGC state: {}. AGC disabled.", e);
+            return;
+        }
+    };
     
     let bin_path = Path::new("assets/agc/Comanche055.bin");
     if bin_path.exists() {
@@ -156,49 +162,51 @@ fn step_agc(mut state: ResMut<AgcState>) {
     let keys: Vec<DskyKey> = state.key_buffer.drain(..).collect();
     
     if let Some(ref mut agc) = state.virtual_agc {
-        agc.step();
-        
+        // Queue keypresses BEFORE stepping: the engine delivers them through
+        // its ChannelInput hook during the step and raises the keyboard
+        // interrupt for channel 0o15 (SocketAPI.c pattern), so the running
+        // program actually services the DSKY.
         for key in keys {
-            let value = key_to_channel_value(key);
-            agc.write_io(AgcChannel::DskyKeyboard as i32, value);
+            agc.queue_key(key);
         }
-        
-        agc.channel_routine();
+
+        agc.step();
+
+        // Pull the AGC's channel output (display digits, annunciators,
+        // lights) into the DSKY tracker and release the momentary PRO line.
+        agc.pump_outputs();
     }
 }
 
 fn read_dsky_channels(mut state: ResMut<AgcState>) {
-    if let Some(ref mut agc) = state.virtual_agc {
-        let (prog, verb, noun, r1, r2, r3, lights) = {
-            let dsky = agc.get_dsky_state();
-            (
-                dsky.prog,
-                dsky.verb,
-                dsky.noun,
-                DisplayRegister { sign: dsky.r1_sign, digits: dsky.r1 },
-                DisplayRegister { sign: dsky.r2_sign, digits: dsky.r2 },
-                DisplayRegister { sign: dsky.r3_sign, digits: dsky.r3 },
-                dsky.lights,
-            )
-        };
+    if let Some(ref agc) = state.virtual_agc {
+        let dsky = agc.dsky_snapshot();
 
-        state.program = prog[0] * 10 + prog[1];
-        state.verb = verb;
-        state.noun = noun;
-        state.r1 = r1;
-        state.r2 = r2;
-        state.r3 = r3;
+        // Digits the AGC has not driven (BLANK) show as 0 in the packed
+        // PROG/VERB/NOUN fields, matching the previous display model.
+        let digit = |d: u8| if d > 9 { 0 } else { d };
 
-        state.annunciators.uplink_acty = (lights & 0o00001) != 0;
-        state.annunciators.no_att = (lights & 0o00002) != 0;
-        state.annunciators.stby = (lights & 0o00004) != 0;
-        state.annunciators.key_rel = (lights & 0o00010) != 0;
-        state.annunciators.opr_err = (lights & 0o00020) != 0;
-        state.annunciators.restart = (lights & 0o00040) != 0;
-        state.annunciators.tracker = (lights & 0o00100) != 0;
-        state.annunciators.prog = (lights & 0o00200) != 0;
-        state.annunciators.temp = (lights & 0o00400) != 0;
-        state.annunciators.gimbal_lock = (lights & 0o01000) != 0;
+        state.program = digit(dsky.prog[0]) * 10 + digit(dsky.prog[1]);
+        state.verb = [digit(dsky.verb[0]), digit(dsky.verb[1])];
+        state.noun = [digit(dsky.noun[0]), digit(dsky.noun[1])];
+        state.r1 = DisplayRegister { sign: dsky.r1_sign(), digits: dsky.r1 };
+        state.r2 = DisplayRegister { sign: dsky.r2_sign(), digits: dsky.r2 };
+        state.r3 = DisplayRegister { sign: dsky.r3_sign(), digits: dsky.r3 };
+
+        // Real yaDSKY2 light layout (yaDSKY2.cpp Inds[] + agc_engine.h
+        // DSKY_* bits): lights on channel 0o163, UPLINK/TEMP annunciators on
+        // channel 0o11, latched annunciator row on channel 0o10.
+        state.annunciators.uplink_acty = (dsky.annunciators & 0o4) != 0;
+        state.annunciators.no_att = (dsky.latched & 0o10) != 0;
+        state.annunciators.stby = (dsky.lights & 0o400) != 0;
+        state.annunciators.key_rel = (dsky.lights & 0o20) != 0;
+        state.annunciators.opr_err = (dsky.lights & 0o100) != 0;
+        state.annunciators.restart = (dsky.lights & 0o200) != 0;
+        state.annunciators.tracker = (dsky.latched & 0o200) != 0;
+        state.annunciators.prog = (dsky.latched & 0o400) != 0;
+        state.annunciators.temp =
+            ((dsky.lights & 0o10) | (dsky.annunciators & 0o10)) != 0;
+        state.annunciators.gimbal_lock = (dsky.latched & 0o40) != 0;
     }
 }
 
@@ -558,7 +566,15 @@ fn display_register_styled(
         ui.label(egui::RichText::new(format!("{}:", label)).font(label_font.clone()).color(label_color));
         ui.label(egui::RichText::new(format!("{}", reg.sign)).font(font.clone()).color(glow_on));
         for d in &reg.digits {
-            let txt = if *d == 0 { "0".to_string() } else { format!("{}", d) };
+            // BLANK digits (never driven by the AGC) render as spaces, like
+            // unlit 7-segment windows on the real DSKY.
+            let txt = if *d == 0 {
+                "0".to_string()
+            } else if (1..=9).contains(d) {
+                format!("{}", d)
+            } else {
+                " ".to_string()
+            };
             ui.label(egui::RichText::new(txt).font(font.clone()).color(glow_on).background_color(glow_dim));
         }
     });

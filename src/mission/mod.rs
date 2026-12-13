@@ -1,12 +1,15 @@
 use bevy::prelude::*;
+use std::collections::HashSet;
 
 pub struct MissionPlugin;
 
 impl Plugin for MissionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MissionState>()
+            .init_resource::<MissionTimeline>()
             .add_event::<MissionActionEvent>()
             .add_systems(Update, update_mission_timer.run_if(in_state(crate::game_state::AppState::InGame)))
+            .add_systems(Update, update_mission_timeline.run_if(in_state(crate::game_state::AppState::InGame)).before(handle_mission_actions))
             .add_systems(Update, handle_mission_actions.run_if(in_state(crate::game_state::AppState::InGame)));
     }
 }
@@ -173,9 +176,95 @@ fn update_mission_timer(
     }
 }
 
+/// Procedure steps that the README/checklist text promises at specific METs
+/// but that previously only happened if the player clicked EXECUTE at the
+/// right moment: the Apollo 11 launch-phase steps name their burnout times
+/// ("S-IC burnout at T+168s", ...) and the README promises the Apollo 13
+/// oxygen-tank explosion "at MET 55:00:00". These fire automatically when
+/// mission time crosses the mark. Clicking EXECUTE remains as the manual /
+/// early fallback; the step only auto-advances when it is the one on screen.
+const TIMED_EVENTS: &[(&str, f64, &str)] = &[
+    ("apollo11", 168.0, "stage1-sep"),
+    ("apollo11", 170.0, "stage2-ignite"),
+    ("apollo11", 480.0, "stage2-sep"),
+    ("apollo11", 482.0, "stage3-ignite"),
+    ("apollo11", 680.0, "orbit-insertion"),
+    ("apollo13", 55.0 * 3600.0, "explosion"),
+];
+
+#[derive(Resource, Default)]
+pub struct MissionTimeline {
+    /// "mission:action" keys already fired by the timeline.
+    fired: HashSet<String>,
+    /// "mission:action" keys already handled by the action system, so
+    /// non-idempotent effects (the O2 explosion) can't run twice.
+    handled: HashSet<String>,
+    /// Mission the `fired` set belongs to; cleared when the mission changes.
+    tracked_mission: String,
+}
+
+impl MissionTimeline {
+    pub fn reset(&mut self) {
+        self.fired.clear();
+        self.handled.clear();
+        self.tracked_mission.clear();
+    }
+
+    fn is_handled(&self, mission: &str, action: &str) -> bool {
+        self.handled.contains(&format!("{mission}:{action}"))
+    }
+}
+
+fn update_mission_timeline(
+    mut timeline: ResMut<MissionTimeline>,
+    mut state: ResMut<MissionState>,
+    mut action_events: EventWriter<MissionActionEvent>,
+) {
+    if !state.is_running {
+        return;
+    }
+    if timeline.tracked_mission != state.mission_id {
+        timeline.fired.clear();
+        timeline.tracked_mission.clone_from(&state.mission_id);
+    }
+    let phases = if state.mission_id == "apollo11" {
+        get_apollo11()
+    } else {
+        get_apollo13()
+    };
+
+    for &(mission, met, action) in TIMED_EVENTS {
+        if mission != state.mission_id || state.mission_time < met {
+            continue;
+        }
+        if !timeline.fired.insert(format!("{mission}:{action}")) {
+            continue;
+        }
+        action_events.send(MissionActionEvent {
+            action: action.to_string(),
+        });
+
+        // Keep the checklist in sync the same way the EXECUTE button does,
+        // but only when this step is the active one — otherwise the player's
+        // place in the procedure list is respected.
+        if let Some(phase) = phases.get(state.phase_index) {
+            if let Some(idx) = phase.procedures.iter().position(|p| p.action == action) {
+                if idx == state.step_index {
+                    state.step_index += 1;
+                    if state.step_index >= phase.procedures.len() {
+                        state.step_index = 0;
+                        state.phase_index += 1;
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn handle_mission_actions(
     mut events: EventReader<MissionActionEvent>,
     mut state: ResMut<MissionState>,
+    mut timeline: ResMut<MissionTimeline>,
     _spacecraft_query: Query<&mut crate::spacecraft::Spacecraft>,
     mut agc: Option<ResMut<crate::agc::AgcState>>,
     mut csm_query: Query<&mut crate::systems::csm::CommandServiceModule>,
@@ -317,6 +406,17 @@ fn handle_mission_actions(
                 });
             }
             "explosion" => {
+                // The timeline can fire this automatically at MET 55:00 (the
+                // README's promise); a later manual EXECUTE must not run the
+                // damage a second time.
+                if timeline.is_handled("apollo13", "explosion") {
+                    state.log.push(LogEntry {
+                        time: time_str,
+                        message: "O2 tank explosion already occurred".to_string(),
+                    });
+                    continue;
+                }
+                timeline.handled.insert("apollo13:explosion".to_string());
                 for mut csm in csm_query.iter_mut() {
                     crate::systems::csm::simulate_o2_tank_explosion(&mut csm);
                 }
@@ -350,4 +450,76 @@ pub fn format_time(seconds: f64) -> String {
     let mins = ((seconds % 3600.0) / 60.0) as u32;
     let secs = (seconds % 60.0) as u32;
     format!("T+{:02}:{:02}:{:02}", hrs, mins, secs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timed_events_cover_the_promised_marks() {
+        // README promises the Apollo 13 explosion at MET 55:00:00; the A11
+        // launch checklist names its own stage marks (T+168s, T+480s, ...).
+        let a13: Vec<_> = TIMED_EVENTS.iter().filter(|e| e.0 == "apollo13").collect();
+        assert_eq!(a13.len(), 1);
+        assert!((a13[0].1 - 55.0 * 3600.0).abs() < 1e-9);
+        assert_eq!(a13[0].2, "explosion");
+
+        let a11: Vec<f64> = TIMED_EVENTS
+            .iter()
+            .filter(|e| e.0 == "apollo11")
+            .map(|e| e.1)
+            .collect();
+        assert_eq!(a11, vec![168.0, 170.0, 480.0, 482.0, 680.0]);
+    }
+
+    #[test]
+    fn timeline_fires_each_promised_event_exactly_once() {
+        let mut app = App::new();
+        app.add_event::<MissionActionEvent>()
+            .init_resource::<MissionState>()
+            .init_resource::<MissionTimeline>()
+            .add_systems(Update, update_mission_timeline);
+        app.insert_resource(MissionState {
+            mission_id: "apollo13".to_string(),
+            phase_index: 2, // crisis
+            step_index: 0,  // "Houston, we have a problem!" -> action "explosion"
+            mission_time: 197_999.0,
+            is_running: true,
+            log: vec![],
+        });
+
+        // Just before the mark: nothing fires, checklist untouched.
+        app.update();
+        assert!(app.world().resource::<MissionTimeline>().fired.is_empty());
+        assert_eq!(app.world().resource::<MissionState>().step_index, 0);
+
+        // Crossing MET 55:00:00 fires the explosion exactly once and advances
+        // the on-screen checklist step the same way EXECUTE would; later
+        // frames must not re-fire or re-advance.
+        app.world_mut().resource_mut::<MissionState>().mission_time = 198_000.0;
+        for _ in 0..3 {
+            app.update();
+        }
+        let timeline = app.world().resource::<MissionTimeline>();
+        assert_eq!(timeline.fired.len(), 1);
+        assert!(timeline.fired.contains("apollo13:explosion"));
+        assert_eq!(app.world().resource::<MissionState>().step_index, 1);
+
+        // Mission switch re-arms the timeline for the new mission (the menu's
+        // mission combo also resets phase/step, as here); a step that is NOT
+        // the on-screen one fires its action without stealing the player's
+        // place in the checklist.
+        let mut state = app.world_mut().resource_mut::<MissionState>();
+        state.mission_id = "apollo11".to_string();
+        state.mission_time = 168.0;
+        state.phase_index = 0;
+        state.step_index = 0;
+        app.update();
+        let timeline = app.world().resource::<MissionTimeline>();
+        assert!(timeline.fired.contains("apollo11:stage1-sep"));
+        assert!(!timeline.fired.contains("apollo13:explosion"));
+        // phase 0 step 0 is "align-imu", not "stage1-sep" -> untouched
+        assert_eq!(app.world().resource::<MissionState>().step_index, 0);
+    }
 }

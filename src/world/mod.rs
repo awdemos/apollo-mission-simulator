@@ -656,7 +656,6 @@ fn spawn_launch_complex(
                     retracted: 0.0,
                     tower_offset: tower_offset_x,
                     arm_length: *arm_length,
-                    arm_y: *arm_y,
                 },
             )).with_children(|arm_parent| {
                 arm_parent.spawn(PbrBundle {

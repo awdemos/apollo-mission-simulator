@@ -27,18 +27,16 @@ pub struct GroundSky;
 #[derive(Component)]
 pub struct SunLight;
 
+// Marker components: update_billboards orients everything carrying them
+// toward the camera. StarBillboard vs PlanetBillboard is what tells the
+// two loops apart.
 #[derive(Component)]
-pub struct StarBillboard {
-    pub base_size: f32,
-}
+pub struct StarBillboard;
 
 #[derive(Component)]
-pub struct PlanetBillboard {
-    pub name: String,
-}
+pub struct PlanetBillboard;
 
 pub struct StarData {
-    pub name: &'static str,
     pub ra: f32,
     pub dec: f32,
     pub magnitude: f32,
@@ -46,7 +44,6 @@ pub struct StarData {
 }
 
 pub struct PlanetData {
-    pub name: &'static str,
     pub ra: f32,
     pub dec: f32,
     pub magnitude: f32,
@@ -54,52 +51,52 @@ pub struct PlanetData {
 }
 
 pub const PLANETS: &[PlanetData] = &[
-    PlanetData { name: "Venus", ra: 8.33, dec: 20.0, magnitude: -4.0, color: [1.0, 0.95, 0.8] },
-    PlanetData { name: "Mars", ra: 19.0, dec: -25.0, magnitude: 1.5, color: [1.0, 0.4, 0.2] },
-    PlanetData { name: "Jupiter", ra: 14.83, dec: -16.0, magnitude: -2.0, color: [0.9, 0.8, 0.6] },
-    PlanetData { name: "Saturn", ra: 3.83, dec: 18.0, magnitude: 0.5, color: [0.9, 0.85, 0.7] },
+    PlanetData { ra: 8.33, dec: 20.0, magnitude: -4.0, color: [1.0, 0.95, 0.8] },
+    PlanetData { ra: 19.0, dec: -25.0, magnitude: 1.5, color: [1.0, 0.4, 0.2] },
+    PlanetData { ra: 14.83, dec: -16.0, magnitude: -2.0, color: [0.9, 0.8, 0.6] },
+    PlanetData { ra: 3.83, dec: 18.0, magnitude: 0.5, color: [0.9, 0.85, 0.7] },
 ];
 
 pub const BRIGHT_STARS: &[StarData] = &[
-    StarData { name: "Sirius", ra: 6.7525, dec: -16.7161, magnitude: -1.46, color: [0.85, 0.95, 1.0] },
-    StarData { name: "Canopus", ra: 6.3992, dec: -52.6956, magnitude: -0.74, color: [0.95, 0.95, 0.8] },
-    StarData { name: "Arcturus", ra: 14.2611, dec: 19.1822, magnitude: -0.05, color: [1.0, 0.85, 0.6] },
-    StarData { name: "Alpha Centauri", ra: 14.6608, dec: -60.8333, magnitude: -0.01, color: [1.0, 0.95, 0.8] },
-    StarData { name: "Vega", ra: 18.6156, dec: 38.7833, magnitude: 0.03, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Capella", ra: 5.2781, dec: 45.9983, magnitude: 0.08, color: [1.0, 0.9, 0.7] },
-    StarData { name: "Rigel", ra: 5.2422, dec: -8.2017, magnitude: 0.13, color: [0.8, 0.9, 1.0] },
-    StarData { name: "Procyon", ra: 7.6553, dec: 5.2250, magnitude: 0.38, color: [1.0, 0.95, 0.85] },
-    StarData { name: "Betelgeuse", ra: 5.9192, dec: 7.4071, magnitude: 0.50, color: [1.0, 0.6, 0.3] },
-    StarData { name: "Achernar", ra: 1.6286, dec: -57.2367, magnitude: 0.46, color: [0.85, 0.95, 1.0] },
-    StarData { name: "Hadar", ra: 14.0636, dec: -60.3731, magnitude: 0.61, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Altair", ra: 19.8464, dec: 8.8683, magnitude: 0.77, color: [1.0, 0.95, 0.85] },
-    StarData { name: "Acrux", ra: 12.4433, dec: -63.0589, magnitude: 0.77, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Aldebaran", ra: 4.5986, dec: 16.5092, magnitude: 0.85, color: [1.0, 0.75, 0.5] },
-    StarData { name: "Antares", ra: 16.4901, dec: -26.4320, magnitude: 0.96, color: [1.0, 0.5, 0.3] },
-    StarData { name: "Spica", ra: 13.4199, dec: -11.1614, magnitude: 0.98, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Pollux", ra: 7.7553, dec: 28.0261, magnitude: 1.14, color: [1.0, 0.85, 0.6] },
-    StarData { name: "Fomalhaut", ra: 22.9608, dec: -29.6222, magnitude: 1.16, color: [1.0, 0.95, 0.85] },
-    StarData { name: "Deneb", ra: 20.6905, dec: 45.2803, magnitude: 1.25, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Mimosa", ra: 12.7953, dec: -59.6886, magnitude: 1.25, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Regulus", ra: 10.1392, dec: 11.9672, magnitude: 1.36, color: [1.0, 0.95, 0.85] },
-    StarData { name: "Adhara", ra: 6.9772, dec: -28.9721, magnitude: 1.50, color: [0.85, 0.95, 1.0] },
-    StarData { name: "Castor", ra: 7.5767, dec: 31.8886, magnitude: 1.58, color: [1.0, 0.95, 0.9] },
-    StarData { name: "Gacrux", ra: 12.4433, dec: -57.1133, magnitude: 1.64, color: [1.0, 0.6, 0.4] },
-    StarData { name: "Bellatrix", ra: 5.4186, dec: 6.3497, magnitude: 1.64, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Elnath", ra: 5.4386, dec: 28.6075, magnitude: 1.65, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Miaplacidus", ra: 9.2203, dec: -69.7172, magnitude: 1.68, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Alnilam", ra: 5.6036, dec: -1.2017, magnitude: 1.69, color: [0.8, 0.9, 1.0] },
-    StarData { name: "Alnair", ra: 22.1372, dec: -46.9608, magnitude: 1.74, color: [0.9, 0.95, 1.0] },
-    StarData { name: "Alnitak", ra: 5.6792, dec: -1.9425, magnitude: 1.74, color: [0.8, 0.85, 1.0] },
-    StarData { name: "Dubhe", ra: 11.0622, dec: 61.7508, magnitude: 1.79, color: [1.0, 0.85, 0.6] },
-    StarData { name: "Mirfak", ra: 3.4053, dec: 49.8612, magnitude: 1.81, color: [1.0, 0.95, 0.85] },
-    StarData { name: "Wezen", ra: 6.9772, dec: -28.2306, magnitude: 1.83, color: [0.85, 0.95, 1.0] },
-    StarData { name: "Sargas", ra: 17.5626, dec: -42.9979, magnitude: 1.84, color: [1.0, 0.9, 0.6] },
-    StarData { name: "Kaus Australis", ra: 18.4020, dec: -34.3846, magnitude: 1.85, color: [1.0, 0.9, 0.7] },
-    StarData { name: "Avior", ra: 8.3753, dec: -59.5092, magnitude: 1.86, color: [1.0, 0.8, 0.5] },
-    StarData { name: "Menkalinan", ra: 5.9878, dec: 44.9474, magnitude: 1.90, color: [1.0, 0.95, 0.9] },
-    StarData { name: "Atria", ra: 16.8111, dec: -69.0277, magnitude: 1.91, color: [1.0, 0.75, 0.5] },
-    StarData { name: "Rigel Kentaurus", ra: 14.6608, dec: -60.8333, magnitude: -0.01, color: [1.0, 0.95, 0.8] },
+    StarData { ra: 6.7525, dec: -16.7161, magnitude: -1.46, color: [0.85, 0.95, 1.0] },
+    StarData { ra: 6.3992, dec: -52.6956, magnitude: -0.74, color: [0.95, 0.95, 0.8] },
+    StarData { ra: 14.2611, dec: 19.1822, magnitude: -0.05, color: [1.0, 0.85, 0.6] },
+    StarData { ra: 14.6608, dec: -60.8333, magnitude: -0.01, color: [1.0, 0.95, 0.8] },
+    StarData { ra: 18.6156, dec: 38.7833, magnitude: 0.03, color: [0.9, 0.95, 1.0] },
+    StarData { ra: 5.2781, dec: 45.9983, magnitude: 0.08, color: [1.0, 0.9, 0.7] },
+    StarData { ra: 5.2422, dec: -8.2017, magnitude: 0.13, color: [0.8, 0.9, 1.0] },
+    StarData { ra: 7.6553, dec: 5.2250, magnitude: 0.38, color: [1.0, 0.95, 0.85] },
+    StarData { ra: 5.9192, dec: 7.4071, magnitude: 0.50, color: [1.0, 0.6, 0.3] },
+    StarData { ra: 1.6286, dec: -57.2367, magnitude: 0.46, color: [0.85, 0.95, 1.0] },
+    StarData { ra: 14.0636, dec: -60.3731, magnitude: 0.61, color: [0.9, 0.95, 1.0] },
+    StarData { ra: 19.8464, dec: 8.8683, magnitude: 0.77, color: [1.0, 0.95, 0.85] },
+    StarData { ra: 12.4433, dec: -63.0589, magnitude: 0.77, color: [0.9, 0.95, 1.0] },
+    StarData { ra: 4.5986, dec: 16.5092, magnitude: 0.85, color: [1.0, 0.75, 0.5] },
+    StarData { ra: 16.4901, dec: -26.4320, magnitude: 0.96, color: [1.0, 0.5, 0.3] },
+    StarData { ra: 13.4199, dec: -11.1614, magnitude: 0.98, color: [0.9, 0.95, 1.0] },
+    StarData { ra: 7.7553, dec: 28.0261, magnitude: 1.14, color: [1.0, 0.85, 0.6] },
+    StarData { ra: 22.9608, dec: -29.6222, magnitude: 1.16, color: [1.0, 0.95, 0.85] },
+    StarData { ra: 20.6905, dec: 45.2803, magnitude: 1.25, color: [0.9, 0.95, 1.0] },
+    StarData { ra: 12.7953, dec: -59.6886, magnitude: 1.25, color: [0.9, 0.95, 1.0] },
+    StarData { ra: 10.1392, dec: 11.9672, magnitude: 1.36, color: [1.0, 0.95, 0.85] },
+    StarData { ra: 6.9772, dec: -28.9721, magnitude: 1.50, color: [0.85, 0.95, 1.0] },
+    StarData { ra: 7.5767, dec: 31.8886, magnitude: 1.58, color: [1.0, 0.95, 0.9] },
+    StarData { ra: 12.4433, dec: -57.1133, magnitude: 1.64, color: [1.0, 0.6, 0.4] },
+    StarData { ra: 5.4186, dec: 6.3497, magnitude: 1.64, color: [0.9, 0.95, 1.0] },
+    StarData { ra: 5.4386, dec: 28.6075, magnitude: 1.65, color: [1.0, 0.95, 1.0] },
+    StarData { ra: 9.2203, dec: -69.7172, magnitude: 1.68, color: [0.9, 0.95, 1.0] },
+    StarData { ra: 5.6036, dec: -1.2017, magnitude: 1.69, color: [0.8, 0.9, 1.0] },
+    StarData { ra: 22.1372, dec: -46.9608, magnitude: 1.74, color: [0.9, 0.95, 1.0] },
+    StarData { ra: 5.6792, dec: -1.9425, magnitude: 1.74, color: [0.8, 0.85, 1.0] },
+    StarData { ra: 11.0622, dec: 61.7508, magnitude: 1.79, color: [1.0, 0.85, 0.6] },
+    StarData { ra: 3.4053, dec: 49.8612, magnitude: 1.81, color: [1.0, 0.95, 0.85] },
+    StarData { ra: 6.9772, dec: -28.2306, magnitude: 1.83, color: [0.85, 0.95, 1.0] },
+    StarData { ra: 17.5626, dec: -42.9979, magnitude: 1.84, color: [1.0, 0.9, 0.6] },
+    StarData { ra: 18.4020, dec: -34.3846, magnitude: 1.85, color: [1.0, 0.9, 0.7] },
+    StarData { ra: 8.3753, dec: -59.5092, magnitude: 1.86, color: [1.0, 0.8, 0.5] },
+    StarData { ra: 5.9878, dec: 44.9474, magnitude: 1.90, color: [1.0, 0.95, 0.9] },
+    StarData { ra: 16.8111, dec: -69.0277, magnitude: 1.91, color: [1.0, 0.75, 0.5] },
+    StarData { ra: 14.6608, dec: -60.8333, magnitude: -0.01, color: [1.0, 0.95, 0.8] },
 ];
 
 fn celestial_to_cartesian(ra_hours: f32, dec_degrees: f32, radius: f32) -> Vec3 {
@@ -147,7 +144,7 @@ fn spawn_starfield(
                 transform: Transform::from_translation(pos).with_scale(Vec3::splat(size)),
                 ..default()
             },
-            StarBillboard { base_size: size },
+            StarBillboard,
             StarfieldSphere,
             NotShadowCaster,
         ));
@@ -194,7 +191,7 @@ fn spawn_starfield(
                 transform: Transform::from_translation(pos).with_scale(Vec3::splat(size)),
                 ..default()
             },
-            StarBillboard { base_size: size },
+            StarBillboard,
             StarfieldSphere,
             NotShadowCaster,
         ));
@@ -226,9 +223,7 @@ fn spawn_starfield(
                 transform: Transform::from_translation(pos).with_scale(Vec3::splat(size)),
                 ..default()
             },
-            PlanetBillboard {
-                name: planet.name.to_string(),
-            },
+            PlanetBillboard,
             StarfieldSphere,
             NotShadowCaster,
         ));

@@ -22,7 +22,6 @@ pub struct LaunchPlan {
     pub launch_window_start: String,
     pub launch_window_end: String,
     pub launch_azimuth: f32,
-    pub launch_time_met: f64,
     pub target_inclination: f32,
     pub target_orbit_altitude_km: f32,
 }
@@ -31,7 +30,6 @@ pub struct LaunchPlan {
 pub struct FlightPathPlan {
     pub tli_burn_time_met: f64,
     pub tli_duration_seconds: f32,
-    pub target_free_return: bool,
     pub loi_burn_altitude_km: f32,
     pub landing_site_latitude: f32,
     pub landing_site_longitude: f32,
@@ -41,13 +39,15 @@ pub struct FlightPathPlan {
 #[derive(Default, Debug, Clone)]
 pub struct ReturnPlan {
     pub tei_burn_time_met: f64,
-    pub tei_duration_seconds: f32,
     pub entry_interface_altitude_km: f32,
     pub splashdown_latitude: f32,
     pub splashdown_longitude: f32,
     pub recovery_ship: String,
 }
 
+/// Catalog: the plan lifecycle beyond Draft (validation/approval
+/// flow) is not simulated; as_str() still names every state.
+#[allow(dead_code)]
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanStatus {
     #[default]
@@ -78,14 +78,12 @@ fn setup_planning(mut plan: ResMut<MissionPlan>) {
             launch_window_start: "1969-07-16T13:32:00Z".to_string(),
             launch_window_end: "1969-07-16T16:32:00Z".to_string(),
             launch_azimuth: 72.0,
-            launch_time_met: 0.0,
             target_inclination: 32.5,
             target_orbit_altitude_km: 185.0,
         },
         flight_path: FlightPathPlan {
             tli_burn_time_met: 10_200.0,
             tli_duration_seconds: 349.0,
-            target_free_return: true,
             loi_burn_altitude_km: 110.0,
             landing_site_latitude: 0.6741,
             landing_site_longitude: 23.4731,
@@ -93,7 +91,6 @@ fn setup_planning(mut plan: ResMut<MissionPlan>) {
         },
         return_trajectory: ReturnPlan {
             tei_burn_time_met: 531_600.0,
-            tei_duration_seconds: 151.0,
             entry_interface_altitude_km: 121.9,
             splashdown_latitude: 13.19,
             splashdown_longitude: -169.14,

@@ -107,6 +107,9 @@ pub struct GameStats {
     pub mission_result: MissionResult,
 }
 
+/// Catalog: the game-over UI handles Success, but no win
+/// condition is implemented yet - missions end in loss or free flight.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MissionResult {
     #[default]

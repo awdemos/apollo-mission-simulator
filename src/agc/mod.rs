@@ -117,6 +117,9 @@ impl Default for Annunciators {
     }
 }
 
+/// Catalog: Data is never entered - DSKY data-entry mode is not
+/// wired; VERB/NOUN entry covers the pro/canned sequences today.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryMode {
     Verb,

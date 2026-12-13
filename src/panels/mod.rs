@@ -37,6 +37,10 @@ fn debug_panel_count(
     }
 }
 
+/// Tuple payloads name the source panel/switch; handlers currently
+/// act on the state alone, so the Entity/id payloads read as dead.
+/// Kept deliberately: the event must be able to name its source.
+#[allow(dead_code)]
 #[derive(Event, Debug, Clone)]
 pub enum PanelInteraction {
     SwitchToggled(Entity, SwitchId, SwitchState),
@@ -134,6 +138,9 @@ impl Default for DskyStatusLights {
     }
 }
 
+/// Catalog: the physical switch inventory; only switches the
+/// wiring panel constructs exist today.
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SwitchId {
     RcsQuadA,
@@ -188,6 +195,9 @@ pub enum SwitchId {
     Custom(String),
 }
 
+/// Catalog: Momentary is never used - momentary switch
+/// behavior is not simulated.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwitchState {
     Off,
@@ -202,6 +212,9 @@ pub struct CircuitBreaker {
     pub closed: bool,
 }
 
+/// Catalog: the breaker inventory; only breakers the wiring
+/// panel constructs exist today.
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum BreakerId {
     FuelCell1MainBusA,
@@ -263,6 +276,9 @@ pub struct PushButton {
     pub pressed: bool,
 }
 
+/// Catalog: the button inventory; only buttons the wiring panel
+/// constructs exist today.
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ButtonId {
     Abort,
@@ -292,6 +308,9 @@ pub struct RotarySwitch {
     pub num_positions: u8,
 }
 
+/// Catalog: the rotary inventory; only rotaries the wiring panel
+/// constructs exist today.
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum RotaryId {
     ScsMode,
@@ -313,6 +332,9 @@ pub struct PanelLight {
     pub blink_timer: f32,
 }
 
+/// Catalog: White/Blue are never lit - panel lamps use
+/// amber/green today.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LightColor {
     White,
@@ -899,7 +921,6 @@ fn spawn_main_panel_indicators(
 }
 
 
-
 fn handle_dsky_input(
     mut interaction_events: EventReader<PanelInteraction>,
     mut dsky_query: Query<&mut DskyDisplay>,
@@ -929,7 +950,6 @@ fn update_comp_acty_timer(
         }
     }
 }
-
 
 
 pub fn spawn_electrical_connectors(

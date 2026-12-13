@@ -18,6 +18,9 @@ pub struct Spacecraft {
     pub altitude: f32,
     pub height_offset: f32,
 }
+/// Catalog: only the Saturn V stack is spawned; the other vehicle
+/// types name vessels that do not exist as entities yet.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VesselType {
     SaturnV,
@@ -32,6 +35,9 @@ pub enum VesselType {
 #[derive(Component, Debug, Clone)]
 pub struct PlayerVehicle;
 
+/// Catalog: Tli/Translunar are never constructed - the mission
+/// timeline jumps from TLI to orbit without a launch-state model.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaunchState {
     OnPad,
@@ -46,6 +52,9 @@ pub enum LaunchState {
 
 /// Historical burn-stage names keep their mission-document snake_case
 /// (SIC_Burn, SIVB_Burn1, ...); the naming lint is intentionally silenced.
+/// SIVB_Burn2 is catalog: the S-IVB second burn is not staged as
+/// a separate event (the round-2 timeline covers staging).
+#[allow(dead_code)]
 #[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaunchStage {

@@ -16,26 +16,21 @@ impl Plugin for LvdcPlugin {
 #[derive(Resource, Debug, Clone)]
 pub struct LvdcState {
     pub computers: [LvdcComputer; 3],
-    pub active_computer: usize,
     pub mission_time: f64,
     pub guidance_mode: GuidanceMode,
     pub staging_commands: Vec<StagingCommand>,
     pub current_stage: u32,
-    pub attitude: Quat,
     pub angular_velocity: Vec3,
-    pub target_inclination: f32,
-    pub target_altitude: f32,
 }
 
 impl Default for LvdcState {
     fn default() -> Self {
         Self {
             computers: [
-                LvdcComputer::new("LVDC-A"),
-                LvdcComputer::new("LVDC-B"),
-                LvdcComputer::new("LVDC-C"),
+                LvdcComputer::new(),
+                LvdcComputer::new(),
+                LvdcComputer::new(),
             ],
-            active_computer: 0,
             mission_time: 0.0,
             guidance_mode: GuidanceMode::PreLaunch,
             staging_commands: vec![
@@ -46,35 +41,29 @@ impl Default for LvdcState {
                 StagingCommand::new(680.0, 3, StagingAction::Cutoff),
             ],
             current_stage: 0,
-            attitude: Quat::IDENTITY,
             angular_velocity: Vec3::ZERO,
-            target_inclination: 32.5f32.to_radians(),
-            target_altitude: 185.0,
         }
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct LvdcComputer {
-    pub name: String,
     pub status: ComputerStatus,
-    pub memory_words: [u16; 5120],
-    pub cycle_time_us: u32,
     pub last_vote: bool,
 }
 
 impl LvdcComputer {
-    pub fn new(name: &str) -> Self {
+pub fn new() -> Self {
         Self {
-            name: name.to_string(),
             status: ComputerStatus::Standby,
-            memory_words: [0u16; 5120],
-            cycle_time_us: 715,
             last_vote: true,
         }
     }
 }
 
+/// Catalog: Voting is never entered - the redundancy-voting
+/// transition is not simulated; the stub compares last votes only.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ComputerStatus {
     Standby,
@@ -83,6 +72,9 @@ pub enum ComputerStatus {
     Voting,
 }
 
+/// Catalog: Coast is never entered - the coast phase is covered
+/// by LaunchStage::Coast and is not a separate guidance mode today.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GuidanceMode {
     PreLaunch,

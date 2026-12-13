@@ -581,7 +581,6 @@ fn apply_breaker_to_sce(sce: &mut SignalConditioningEquipment, id: &BreakerId, c
 pub struct MasterAlarmState {
     pub active: bool,
     pub triggered_by: Option<String>,
-    pub acknowledged: bool,
 }
 
 fn handle_master_alarm(

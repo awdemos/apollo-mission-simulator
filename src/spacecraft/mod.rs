@@ -69,7 +69,6 @@ pub struct SwingArm {
     pub retracted: f32,
     pub tower_offset: f32,
     pub arm_length: f32,
-    pub arm_y: f32,
 }
 
 #[derive(Resource, Default)]

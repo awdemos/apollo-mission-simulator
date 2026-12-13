@@ -225,7 +225,6 @@ fn spawn_saturn_v(
         crate::damage::StructuralIntegrity::new("Saturn V Full Stack", 10000.0),
         crate::damage::DamageControlSystem::default(),
         crate::damage::FireSuppressionSystem::default(),
-        crate::damage::EmergencyEscapeSystem::default(),
     )).id();
 
     let half_height = SATURN_V_TOTAL_HEIGHT * 0.5;

@@ -18,57 +18,29 @@ pub struct AftEquipmentBay;
 #[derive(Component)]
 pub struct RhebStructure;
 
+// The CM equipment components are pure ECS-visual tags: they identify
+// which spawned mesh is which piece of historical hardware (IMU, AGC,
+// breakers, ...). The historical metadata that used to ride along
+// (names, drawing refs, descriptions, electrical ratings) was never read
+// by any system and was removed; recover it from git history if an
+// equipment-inventory system is ever built.
 #[derive(Component, Debug, Clone)]
-pub struct EquipmentModule {
-    pub name: String,
-    pub drawing_ref: String,
-    pub description: String,
-}
+pub struct EquipmentModule;
 
 #[derive(Component, Debug, Clone)]
-pub struct StowageLocker {
-    pub id: String,
-    pub contents: String,
-}
+pub struct StowageLocker;
 
 #[derive(Component, Debug, Clone)]
-pub struct CircuitBreakerPanel {
-    pub panel_id: String,
-    pub description: String,
-}
+pub struct CircuitBreakerPanel;
 
 #[derive(Component, Debug, Clone)]
-pub struct BatteryUnit {
-    pub id: String,
-    pub voltage: f32,
-    pub capacity_ah: f32,
-    pub battery_type: BatteryType,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BatteryType {
-    EntryPostlanding,
-    Pyrotechnic,
-}
+pub struct BatteryUnit;
 
 #[derive(Component, Debug, Clone)]
-pub struct InverterUnit {
-    pub id: String,
-    pub voltage_out: f32,
-    pub frequency_hz: f32,
-    pub va_rating: f32,
-}
-
-#[derive(Component, Debug, Clone)]
-pub struct GseMarker;
+pub struct InverterUnit;
 
 #[derive(Component, Debug, Clone)]
 pub struct RemoveBeforeFlightTag;
-
-#[derive(Component, Debug, Clone)]
-pub struct DrawingReference {
-    pub v36_number: String,
-}
 
 pub fn spawn_equipment_bays(
     commands: &mut Commands,
@@ -101,29 +73,10 @@ pub fn spawn_equipment_bays(
             perceptual_roughness: 0.9,
             ..default()
         }),
-        battery_case: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.18, 0.18, 0.20),
-            metallic: 0.0,
-            perceptual_roughness: 0.5,
-            ..default()
-        }),
         wiring_harness: materials.add(StandardMaterial {
             base_color: Color::srgb(0.15, 0.15, 0.15),
             metallic: 0.0,
             perceptual_roughness: 0.4,
-            ..default()
-        }),
-        yellow_tag: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.95, 0.85, 0.15),
-            metallic: 0.0,
-            perceptual_roughness: 0.7,
-            emissive: LinearRgba::new(0.3, 0.25, 0.05, 0.3),
-            ..default()
-        }),
-        label_plate: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.85, 0.85, 0.85),
-            metallic: 0.0,
-            perceptual_roughness: 0.5,
             ..default()
         }),
     };
@@ -141,10 +94,7 @@ pub struct BayMaterials {
     pub equipment_chassis: Handle<StandardMaterial>,
     pub aluminum_rack: Handle<StandardMaterial>,
     pub stowage_bag: Handle<StandardMaterial>,
-    pub battery_case: Handle<StandardMaterial>,
     pub wiring_harness: Handle<StandardMaterial>,
-    pub yellow_tag: Handle<StandardMaterial>,
-    pub label_plate: Handle<StandardMaterial>,
 }
 
 fn spawn_leb_structure(
@@ -325,15 +275,8 @@ fn spawn_rheb_structure(
                     .with_rotation(Quat::from_rotation_y(0.15)),
                 ..default()
             },
-            CircuitBreakerPanel {
-                panel_id: "RHEB-229".to_string(),
-                description: "Auxiliary Circuit Breaker Panel".to_string(),
-            },
-            EquipmentModule {
-                name: "Panel 229".to_string(),
-                drawing_ref: "V36-762023".to_string(),
-                description: "Auxiliary Circuit Breaker Panel".to_string(),
-            },
+            CircuitBreakerPanel,
+            EquipmentModule,
         ));
 
         spawn_rheb_equipment(rheb_parent, meshes, materials, mats);
@@ -389,11 +332,7 @@ pub fn spawn_leb_equipment(
                 transform: Transform::from_xyz(0.0, 0.55, 0.0),
                 ..default()
             },
-            EquipmentModule {
-                name: "Navigation Base".to_string(),
-                drawing_ref: "2899982-041".to_string(),
-                description: "IMU Navigation Base with shock isolation hardmounts".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let imu = meshes.add(Cylinder::new(0.16, 0.22));
@@ -404,11 +343,7 @@ pub fn spawn_leb_equipment(
                 transform: Transform::from_xyz(0.0, 0.72, 0.0),
                 ..default()
             },
-            EquipmentModule {
-                name: "IMU".to_string(),
-                drawing_ref: "2018601-201".to_string(),
-                description: "Inertial Measurement Unit - Size 12.5 Block II".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let agc = meshes.add(Cuboid::new(0.25, 0.2, 0.3));
@@ -419,11 +354,7 @@ pub fn spawn_leb_equipment(
                 transform: Transform::from_xyz(0.0, 0.15, 0.1),
                 ..default()
             },
-            EquipmentModule {
-                name: "AGC (CMC)".to_string(),
-                drawing_ref: "2003993-031".to_string(),
-                description: "Apollo Guidance Computer - Command Module Computer".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let psa = meshes.add(Cuboid::new(0.4, 0.25, 0.35));
@@ -434,11 +365,7 @@ pub fn spawn_leb_equipment(
                 transform: Transform::from_xyz(0.0, -0.05, 0.05),
                 ..default()
             },
-            EquipmentModule {
-                name: "PSA".to_string(),
-                drawing_ref: "2007203-101".to_string(),
-                description: "Power and Servo Assembly - 42 modular components".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let sextant = meshes.add(Cylinder::new(0.06, 0.25));
@@ -450,11 +377,7 @@ pub fn spawn_leb_equipment(
                     .with_rotation(Quat::from_rotation_x(-0.3)),
                 ..default()
             },
-            EquipmentModule {
-                name: "Sextant (SXT)".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "Two line-of-sight optical navigation instrument".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let telescope = meshes.add(Cylinder::new(0.04, 0.2));
@@ -466,14 +389,10 @@ pub fn spawn_leb_equipment(
                     .with_rotation(Quat::from_rotation_x(-0.2)),
                 ..default()
             },
-            EquipmentModule {
-                name: "Scanning Telescope (SCT)".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "Wide field single line-of-sight telescope".to_string(),
-            },
+            EquipmentModule,
         ));
 
-        for (i, (x, z)) in [
+        for (_i, (x, z)) in [
             (-0.25, 0.35),
             (-0.15, 0.45),
             (-0.05, 0.35),
@@ -488,11 +407,7 @@ pub fn spawn_leb_equipment(
                     transform: Transform::from_xyz(*x, 0.35, *z),
                     ..default()
                 },
-                EquipmentModule {
-                    name: format!("CDU {}", i + 1),
-                    drawing_ref: "V36-XXXXXX".to_string(),
-                    description: "Coupling Data Unit - angle data interface".to_string(),
-                },
+                EquipmentModule,
             ));
         }
 
@@ -504,14 +419,10 @@ pub fn spawn_leb_equipment(
                 transform: Transform::from_xyz(0.0, 0.55, -0.45),
                 ..default()
             },
-            EquipmentModule {
-                name: "G&N Indicator Control Panel".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "ISS, CGC, PGNS, MASTER ALARM, STAR ACQUIRED".to_string(),
-            },
+            EquipmentModule,
         ));
 
-        for (i, x) in [-0.3, -0.1, 0.1].iter().enumerate() {
+        for (_i, x) in [-0.3, -0.1, 0.1].iter().enumerate() {
             let bat = meshes.add(Cuboid::new(0.12, 0.1, 0.18));
             parent.spawn((
                 PbrBundle {
@@ -520,21 +431,12 @@ pub fn spawn_leb_equipment(
                     transform: Transform::from_xyz(*x, -0.15, 0.25),
                     ..default()
                 },
-                BatteryUnit {
-                    id: format!("BAT {}", (b'A' + i as u8) as char),
-                    voltage: 29.0,
-                    capacity_ah: 40.0,
-                    battery_type: BatteryType::EntryPostlanding,
-                },
-                EquipmentModule {
-                    name: format!("Entry Battery {}", (b'A' + i as u8) as char),
-                    drawing_ref: "V36-XXXXXX".to_string(),
-                    description: "Silver oxide-zinc entry/postlanding battery".to_string(),
-                },
+                BatteryUnit,
+                EquipmentModule,
             ));
         }
 
-        for (i, x) in [-0.2, 0.0].iter().enumerate() {
+        for (_i, x) in [-0.2, 0.0].iter().enumerate() {
             let pyro = meshes.add(Cuboid::new(0.1, 0.08, 0.15));
             parent.spawn((
                 PbrBundle {
@@ -543,17 +445,8 @@ pub fn spawn_leb_equipment(
                     transform: Transform::from_xyz(*x, -0.12, 0.0),
                     ..default()
                 },
-                BatteryUnit {
-                    id: format!("PYRO BAT {}", (b'A' + i as u8) as char),
-                    voltage: 23.0,
-                    capacity_ah: 0.75,
-                    battery_type: BatteryType::Pyrotechnic,
-                },
-                EquipmentModule {
-                    name: format!("Pyro Battery {}", (b'A' + i as u8) as char),
-                    drawing_ref: "V36-XXXXXX".to_string(),
-                    description: "Dedicated pyrotechnic firing battery".to_string(),
-                },
+                BatteryUnit,
+                EquipmentModule,
             ));
         }
 
@@ -565,11 +458,7 @@ pub fn spawn_leb_equipment(
                 transform: Transform::from_xyz(0.35, 0.25, 0.1),
                 ..default()
             },
-            EquipmentModule {
-                name: "S-Band Power Amplifier".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "Communications S-band power amplifier".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let audio = meshes.add(Cuboid::new(0.12, 0.08, 0.15));
@@ -580,11 +469,7 @@ pub fn spawn_leb_equipment(
                 transform: Transform::from_xyz(-0.35, 0.2, 0.0),
                 ..default()
             },
-            EquipmentModule {
-                name: "Audio Center".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "Crew audio communications interface".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let panel_101 = meshes.add(Cuboid::new(0.2, 0.15, 0.03));
@@ -596,11 +481,7 @@ pub fn spawn_leb_equipment(
                     .with_rotation(Quat::from_rotation_y(0.3)),
                 ..default()
             },
-            EquipmentModule {
-                name: "Panel 101".to_string(),
-                drawing_ref: "V36-764111".to_string(),
-                description: "System Test Meter - Auxiliary Test Panel".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let rhc = meshes.add(Cylinder::new(0.025, 0.12));
@@ -612,11 +493,7 @@ pub fn spawn_leb_equipment(
                     .with_rotation(Quat::from_rotation_z(0.4)),
                 ..default()
             },
-            EquipmentModule {
-                name: "Rotation Hand Controller".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "LEB-mounted attitude control handle".to_string(),
-            },
+            EquipmentModule,
         ));
 }
 
@@ -640,7 +517,7 @@ pub fn spawn_aft_equipment(
         ..default()
     });
 
-    for (i, x) in [-0.2, 0.0, 0.2].iter().enumerate() {
+    for (_i, x) in [-0.2, 0.0, 0.2].iter().enumerate() {
             let inv = meshes.add(Cuboid::new(0.15, 0.12, 0.25));
             parent.spawn((
                 PbrBundle {
@@ -649,17 +526,8 @@ pub fn spawn_aft_equipment(
                     transform: Transform::from_xyz(*x, 0.1, -0.1),
                     ..default()
                 },
-                InverterUnit {
-                    id: format!("INV {}", i + 1),
-                    voltage_out: 115.0,
-                    frequency_hz: 400.0,
-                    va_rating: 1250.0,
-                },
-                EquipmentModule {
-                    name: format!("Inverter No. {}", i + 1),
-                    drawing_ref: "V36-XXXXXX".to_string(),
-                    description: "DC-to-AC solid-state inverter".to_string(),
-                },
+                InverterUnit,
+                EquipmentModule,
             ));
         }
 
@@ -671,14 +539,10 @@ pub fn spawn_aft_equipment(
                 transform: Transform::from_xyz(0.0, -0.05, 0.15),
                 ..default()
             },
-            EquipmentModule {
-                name: "Battery Charger".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "Battery charging unit".to_string(),
-            },
+            EquipmentModule,
         ));
 
-        for (i, (start, end)) in [
+        for (_i, (start, end)) in [
             (Vec3::new(-0.3, 0.0, -0.3), Vec3::new(0.3, 0.2, 0.2)),
             (Vec3::new(-0.25, -0.1, -0.25), Vec3::new(0.25, 0.1, 0.15)),
         ].iter().enumerate() {
@@ -693,15 +557,7 @@ pub fn spawn_aft_equipment(
                     transform: Transform::from_translation(mid).with_rotation(rot),
                     ..default()
                 },
-                EquipmentModule {
-                    name: format!("Wiring Harness {}", i + 1),
-                    drawing_ref: if i == 0 {
-                        "V36-440088".to_string()
-                    } else {
-                        "V36-444022".to_string()
-                    },
-                    description: "Electrical distribution harness".to_string(),
-                },
+                EquipmentModule,
             ));
         }
 }
@@ -727,32 +583,25 @@ pub fn spawn_rheb_equipment(
     });
 
     let rheb_panels = [
-            ("RHEB-225", "Telecommunications Circuit Breakers", -0.15, 0.35, -0.5),
-            ("RHEB-226", "Cryogenics, Fuel Cell Purge, Lighting", -0.15, 0.15, -0.5),
-            ("RHEB-250", "Battery Power Controls", 0.05, 0.35, -0.5),
-            ("RHEB-275", "Main Bus Tie, Inverter Power", 0.05, 0.15, -0.5),
-        ];
+        (-0.15, 0.35, -0.5),
+        (-0.15, 0.15, -0.5),
+        (0.05, 0.35, -0.5),
+        (0.05, 0.15, -0.5),
+    ];
 
-        for (panel_id, desc, x, y, z) in rheb_panels.iter() {
-            let panel = meshes.add(Cuboid::new(0.2, 0.15, 0.02));
-            parent.spawn((
-                PbrBundle {
-                    mesh: panel,
-                    material: panel_mat.clone(),
-                    transform: Transform::from_xyz(*x, *y, *z),
-                    ..default()
-                },
-                CircuitBreakerPanel {
-                    panel_id: panel_id.to_string(),
-                    description: desc.to_string(),
-                },
-                EquipmentModule {
-                    name: panel_id.to_string(),
-                    drawing_ref: "V36-XXXXXX".to_string(),
-                    description: desc.to_string(),
-                },
-            ));
-        }
+    for (x, y, z) in rheb_panels.iter().copied() {
+        let panel = meshes.add(Cuboid::new(0.2, 0.15, 0.02));
+        parent.spawn((
+            PbrBundle {
+                mesh: panel,
+                material: panel_mat.clone(),
+                transform: Transform::from_xyz(x, y, z),
+                ..default()
+            },
+            CircuitBreakerPanel,
+            EquipmentModule,
+        ));
+    }
 
         let waste_panel = meshes.add(Cuboid::new(0.25, 0.2, 0.03));
         parent.spawn((
@@ -762,14 +611,10 @@ pub fn spawn_rheb_equipment(
                 transform: Transform::from_xyz(-0.1, -0.1, 0.5),
                 ..default()
             },
-            EquipmentModule {
-                name: "Waste Management System".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "Urine and chemical waste management controls".to_string(),
-            },
+            EquipmentModule,
         ));
 
-        for (i, z) in [-0.3, 0.0, 0.3].iter().enumerate() {
+        for (_i, z) in [-0.3, 0.0, 0.3].iter().enumerate() {
             let locker = meshes.add(Cuboid::new(0.4, 0.25, 0.2));
             parent.spawn((
                 PbrBundle {
@@ -778,19 +623,12 @@ pub fn spawn_rheb_equipment(
                     transform: Transform::from_xyz(-0.05, -0.2, *z),
                     ..default()
                 },
-                StowageLocker {
-                    id: format!("R{}", [2, 3, 5][i]),
-                    contents: "Crew supplies and equipment".to_string(),
-                },
-                EquipmentModule {
-                    name: format!("Stowage Locker R{}", [2, 3, 5][i]),
-                    drawing_ref: "Zone 105H".to_string(),
-                    description: "Crew stowage compartment".to_string(),
-                },
+                StowageLocker,
+                EquipmentModule,
             ));
         }
 
-        for (i, x) in [-0.15, 0.05].iter().enumerate() {
+        for (_i, x) in [-0.15, 0.05].iter().enumerate() {
             let docking = meshes.add(Cuboid::new(0.12, 0.1, 0.15));
             parent.spawn((
                 PbrBundle {
@@ -799,11 +637,7 @@ pub fn spawn_rheb_equipment(
                     transform: Transform::from_xyz(*x, 0.05, -0.2),
                     ..default()
                 },
-                EquipmentModule {
-                    name: format!("Lunar Docking Events Controller {}", ['A', 'B'][i]),
-                    drawing_ref: "V36-XXXXXX".to_string(),
-                    description: "CSM-LM docking sequence control unit".to_string(),
-                },
+                EquipmentModule,
             ));
         }
 
@@ -815,11 +649,7 @@ pub fn spawn_rheb_equipment(
                 transform: Transform::from_xyz(0.15, -0.05, -0.3),
                 ..default()
             },
-            EquipmentModule {
-                name: "Pyro Continuity Verification Box".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "Pyrotechnic circuit testing unit".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let uprighting = meshes.add(Cuboid::new(0.15, 0.12, 0.08));
@@ -830,11 +660,7 @@ pub fn spawn_rheb_equipment(
                 transform: Transform::from_xyz(-0.2, 0.0, -0.35),
                 ..default()
             },
-            EquipmentModule {
-                name: "Panel 278 Uprighting System".to_string(),
-                drawing_ref: "V36-762278-11".to_string(),
-                description: "Post-landing flotation uprighting control".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let els = meshes.add(Cuboid::new(0.12, 0.08, 0.1));
@@ -845,11 +671,7 @@ pub fn spawn_rheb_equipment(
                 transform: Transform::from_xyz(0.2, 0.0, -0.35),
                 ..default()
             },
-            EquipmentModule {
-                name: "Earth Landing System Controls".to_string(),
-                drawing_ref: "V36-XXXXXX".to_string(),
-                description: "Parachute deployment and recovery control".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let current_limiter = meshes.add(Cuboid::new(0.08, 0.06, 0.08));
@@ -860,11 +682,7 @@ pub fn spawn_rheb_equipment(
                 transform: Transform::from_xyz(0.0, -0.05, -0.4),
                 ..default()
             },
-            EquipmentModule {
-                name: "Current Limiter Operational".to_string(),
-                drawing_ref: "V36-752121".to_string(),
-                description: "Electrical current protection device".to_string(),
-            },
+            EquipmentModule,
         ));
 
         let instrumentation = meshes.add(Cuboid::new(0.2, 0.15, 0.2));
@@ -875,11 +693,7 @@ pub fn spawn_rheb_equipment(
                 transform: Transform::from_xyz(0.1, 0.25, 0.2),
                 ..default()
             },
-            EquipmentModule {
-                name: "Instrumentation Complete".to_string(),
-                drawing_ref: "V36-750906".to_string(),
-                description: "Telemetry and data recording package".to_string(),
-            },
+            EquipmentModule,
         ));
 }
 
@@ -904,53 +718,42 @@ pub fn spawn_structural_markings(
     });
 
     let tag_positions = [
-            (0.5, 1.2, 0.3, "REMOVE BEFORE FLIGHT"),
-            (-0.5, 1.5, -0.2, "GROUND SUPPORT EQUIPMENT"),
-            (0.3, 0.8, 0.5, "REMOVE BEFORE FLIGHT"),
+            (0.5, 1.2, 0.3),
+            (-0.5, 1.5, -0.2),
+            (0.3, 0.8, 0.5),
         ];
 
-        for (x, y, z, text) in tag_positions.iter() {
+        for (x, y, z) in tag_positions.iter().copied() {
             let tag = meshes.add(Cuboid::new(0.15, 0.04, 0.01));
             parent.spawn((
                 PbrBundle {
                     mesh: tag,
                     material: tag_mat.clone(),
-                    transform: Transform::from_xyz(*x, *y, *z),
+                    transform: Transform::from_xyz(x, y, z),
                     ..default()
                 },
                 RemoveBeforeFlightTag,
-                EquipmentModule {
-                    name: text.to_string(),
-                    drawing_ref: String::new(),
-                    description: text.to_string(),
-                },
+                EquipmentModule,
             ));
         }
 
         let label_positions = [
-            (0.0, 0.05, 0.55, "V36-334501"),
-            (0.6, 0.5, -0.1, "V36-440088"),
-            (-0.6, 0.3, 0.0, "V36-444022"),
-            (0.4, 0.2, 0.4, "W 178 SH 9"),
+            (0.0, 0.05, 0.55),
+            (0.6, 0.5, -0.1),
+            (-0.6, 0.3, 0.0),
+            (0.4, 0.2, 0.4),
         ];
 
-        for (x, y, z, label) in label_positions.iter() {
+        for (x, y, z) in label_positions.iter().copied() {
             let plate = meshes.add(Cuboid::new(0.12, 0.03, 0.005));
             parent.spawn((
                 PbrBundle {
                     mesh: plate,
                     material: label_mat.clone(),
-                    transform: Transform::from_xyz(*x, *y, *z),
+                    transform: Transform::from_xyz(x, y, z),
                     ..default()
                 },
-                DrawingReference {
-                    v36_number: label.to_string(),
-                },
-                EquipmentModule {
-                    name: label.to_string(),
-                    drawing_ref: label.to_string(),
-                    description: "Component identification tag".to_string(),
-                },
+                EquipmentModule,
             ));
         }
 }

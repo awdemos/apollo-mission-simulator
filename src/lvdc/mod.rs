@@ -202,7 +202,6 @@ fn execute_staging_sequence(
         let mut new_stage = current_stage;
         let mut new_guidance_mode = lvdc.guidance_mode;
         let rocket_pos = transform.translation();
-        let rocket_vel = Vec3::ZERO;
         
         for cmd in &mut lvdc.staging_commands {
             if cmd.readiness == StagingReadiness::Ready && current_stage < cmd.stage {
@@ -215,15 +214,9 @@ fn execute_staging_sequence(
                             2 => crate::spacecraft::LaunchStage::SIVB_Burn1,
                             _ => launch.stage,
                         };
-                        let stage_id = match cmd.stage {
-                            1 => crate::staging_animation::StageIdentifier::SIC,
-                            2 => crate::staging_animation::StageIdentifier::SII,
-                            _ => crate::staging_animation::StageIdentifier::SIVB,
-                        };
+                        let rocket_pos = transform.translation();
                         separate_events.send(crate::staging_animation::StageSeparateEvent {
-                            stage: stage_id,
                             separation_point: rocket_pos,
-                            rocket_velocity: rocket_vel,
                         });
                         info!("STAGING: Stage {} cutoff and separation executed", cmd.stage);
                     }

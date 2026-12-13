@@ -607,6 +607,10 @@ fn dsky_keyboard_styled(
     let button_size = egui::vec2(48.0, 28.0);
     let key_font = egui::FontId::monospace(10.0);
 
+    // Single injection path: every button emits PanelInteraction::KeyPressed,
+    // which read_3d_dsky_keys turns into a key_buffer entry. The egui panel
+    // used to push into key_buffer here as well, doubling every keystroke
+    // (and desyncing the fake entry state from the real one).
     let mut emit_click = |key_type: crate::panels::DskyKeyType| {
         panel_events.send(crate::panels::PanelInteraction::KeyPressed(
             Entity::PLACEHOLDER,
@@ -625,7 +629,6 @@ fn dsky_keyboard_styled(
     ui.horizontal(|ui| {
         if key_btn(ui, "VERB", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Verb);
-            state.key_buffer.push(DskyKey::Verb);
             state.is_verb_entry = true;
             state.is_noun_entry = false;
             state.current_entry.clear();
@@ -633,7 +636,6 @@ fn dsky_keyboard_styled(
         }
         if key_btn(ui, "NOUN", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Noun);
-            state.key_buffer.push(DskyKey::Noun);
             state.is_verb_entry = false;
             state.is_noun_entry = true;
             state.current_entry.clear();
@@ -641,12 +643,10 @@ fn dsky_keyboard_styled(
         }
         if key_btn(ui, "+", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Plus);
-            state.key_buffer.push(DskyKey::Plus);
             handle_key(state, b'+');
         }
         if key_btn(ui, "-", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Minus);
-            state.key_buffer.push(DskyKey::Minus);
             handle_key(state, b'-');
         }
     });
@@ -657,19 +657,6 @@ fn dsky_keyboard_styled(
                 let num = row * 3 + col + 1;
                 if key_btn(ui, &format!("{}", num), button_size).clicked() {
                     emit_click(crate::panels::DskyKeyType::Number(num as u8));
-                    let key = match num {
-                        1 => DskyKey::One,
-                        2 => DskyKey::Two,
-                        3 => DskyKey::Three,
-                        4 => DskyKey::Four,
-                        5 => DskyKey::Five,
-                        6 => DskyKey::Six,
-                        7 => DskyKey::Seven,
-                        8 => DskyKey::Eight,
-                        9 => DskyKey::Nine,
-                        _ => DskyKey::Zero,
-                    };
-                    state.key_buffer.push(key);
                     handle_key(state, b'0' + num as u8);
                 }
             }
@@ -679,12 +666,10 @@ fn dsky_keyboard_styled(
     ui.horizontal(|ui| {
         if key_btn(ui, "0", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Number(0));
-            state.key_buffer.push(DskyKey::Zero);
             handle_key(state, b'0');
         }
         if key_btn(ui, "CLR", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Clear);
-            state.key_buffer.push(DskyKey::Clear);
             state.current_entry.clear();
             if let Some(EntryMode::Verb) = state.entry_mode {
                 state.verb = [0, 0];
@@ -694,7 +679,6 @@ fn dsky_keyboard_styled(
         }
         if key_btn(ui, "ENTR", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Enter);
-            state.key_buffer.push(DskyKey::Enter);
             process_entry(state);
         }
     });
@@ -702,12 +686,10 @@ fn dsky_keyboard_styled(
     ui.horizontal(|ui| {
         if key_btn(ui, "RSET", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Reset);
-            state.key_buffer.push(DskyKey::Reset);
             reset_dsky(state);
         }
         if key_btn(ui, "PRO", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Pro);
-            state.key_buffer.push(DskyKey::Proceed);
             state.annunciators.key_rel = false;
         }
         if key_btn(ui, "KEY REL", button_size).clicked() {

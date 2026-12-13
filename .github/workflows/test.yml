@@ -1,0 +1,77 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+env:
+ # The repo's .cargo/config.toml points target-dir at a root-owned path for
+ # local dev; override it here so the committed config never matters in CI.
+ CARGO_TARGET_DIR: ${{ github.workspace }}/.ci-target
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # build.rs links a static libyaAGC.a that is not committed; build the
+      # minimal proven set from the virtualagc submodule (-fPIC is required:
+      # the final link goes through rust-lld).
+      - name: Build libyaAGC from the virtualagc submodule
+        run: |
+          set -euo pipefail
+          AGC="$RUNNER_TEMP/yaagc"
+          mkdir -p "$AGC/build"
+          ln -s "$GITHUB_WORKSPACE/virtualagc/yaAGC" "$AGC/yaAGC"
+          for f in agc_engine_init agc_engine agc_utilities rfopen Backtrace; do
+            cc -O2 -w -fPIC -c "virtualagc/yaAGC/$f.c" -o "$AGC/build/$f.o"
+          done
+          ar rcs "$AGC/build/libyaAGC.a" "$AGC"/build/*.o
+          echo "VIRTUALAGC_DIR=$AGC" >> "$GITHUB_ENV"
+
+      - name: cargo check
+        run: cargo check --all-targets
+
+      - name: cargo test
+        run: cargo test
+
+  headless-smoke:
+    runs-on: ubuntu-latest
+    env:
+      # No GPU on runners: force wgpu's GL backend onto llvmpipe.
+      WGPU_BACKEND: gl
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install xvfb + software GL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
+
+      - name: Build libyaAGC from the virtualagc submodule
+        run: |
+          set -euo pipefail
+          AGC="$RUNNER_TEMP/yaagc"
+          mkdir -p "$AGC/build"
+          ln -s "$GITHUB_WORKSPACE/virtualagc/yaAGC" "$AGC/yaAGC"
+          for f in agc_engine_init agc_engine agc_utilities rfopen Backtrace; do
+            cc -O2 -w -fPIC -c "virtualagc/yaAGC/$f.c" -o "$AGC/build/$f.o"
+          done
+          ar rcs "$AGC/build/libyaAGC.a" "$AGC"/build/*.o
+          echo "VIRTUALAGC_DIR=$AGC" >> "$GITHUB_ENV"
+
+      - name: Build sim
+        run: cargo build --bin apollo-sim
+
+      - name: Boot smoke (10s under xvfb)
+        run: bash scripts/headless-smoke.sh

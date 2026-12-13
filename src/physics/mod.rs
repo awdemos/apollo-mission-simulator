@@ -14,10 +14,8 @@ impl Plugin for PhysicsPlugin {
 #[derive(Resource)]
 pub struct OrbitalParameters {
     pub earth_mass: f64,
-    pub moon_mass: f64,
     pub gravitational_constant: f64,
     pub earth_radius: f64,
-    pub moon_distance: f64,
 }
 
 impl Default for OrbitalParameters {
@@ -26,28 +24,10 @@ impl Default for OrbitalParameters {
         // G*M = g * r² = 0.04 * 100 = 4.0 (in game units)
         Self {
             earth_mass: 400.0,
-            moon_mass: 4.92,
             gravitational_constant: 0.01,
             earth_radius: 10.0,
-            moon_distance: 603.4,
         }
     }
-}
-
-pub fn calculate_orbital_velocity(
-    params: &OrbitalParameters,
-    altitude_km: f64,
-) -> f64 {
-    let r = (params.earth_radius + altitude_km) * 1000.0;
-    ((params.gravitational_constant * params.earth_mass) / r).sqrt()
-}
-
-pub fn calculate_escape_velocity(
-    params: &OrbitalParameters,
-    altitude_km: f64,
-) -> f64 {
-    let r = (params.earth_radius + altitude_km) * 1000.0;
-    (2.0 * params.gravitational_constant * params.earth_mass / r).sqrt()
 }
 
 fn player_launch_input(

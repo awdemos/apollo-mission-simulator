@@ -2,7 +2,6 @@ pub const CM_HEIGHT: f32 = 3.48;
 pub const CM_BASE_DIAMETER: f32 = 3.91;
 pub const CM_BASE_RADIUS: f32 = CM_BASE_DIAMETER / 2.0;
 pub const CM_TOP_RADIUS: f32 = 0.6;
-pub const CM_CONICAL_HALF_ANGLE_DEG: f32 = 33.0;
 
 pub const PV_HEIGHT: f32 = 3.23;
 pub const FLOOR_Y: f32 = 0.15;
@@ -47,20 +46,10 @@ pub const FDAI_SPHERE_RADIUS: f32 = 0.11;
 pub const TIMER_WIDTH: f32 = 0.35;
 pub const TIMER_HEIGHT: f32 = 0.14;
 
-pub const RHC_RADIUS: f32 = 0.035;
-pub const RHC_LENGTH: f32 = 0.12;
-pub const THC_RADIUS: f32 = 0.03;
-pub const THC_LENGTH: f32 = 0.1;
-
 pub const SWITCH_RADIUS: f32 = 0.02;
 pub const SWITCH_HEIGHT: f32 = 0.05;
 pub const BREAKER_RADIUS: f32 = 0.015;
 pub const BREAKER_HEIGHT: f32 = 0.04;
-
-pub const INTERIOR_LIGHT_INTENSITY: f32 = 200_000.0;
-pub const OVERHEAD_LIGHT_INTENSITY: f32 = 150_000.0;
-pub const INTERIOR_LIGHT_RANGE: f32 = 10.0;
-pub const OVERHEAD_LIGHT_RANGE: f32 = 12.0;
 
 pub const CAMERA_MOVE_SPEED: f32 = 3.0;
 pub const CAMERA_LOOK_SPEED: f32 = 0.008;
@@ -79,8 +68,8 @@ pub const S_IC_HEIGHT_M: f32 = 42.1;
 pub const S_IC_DIAMETER_M: f32 = 10.1;
 pub const S_II_HEIGHT_M: f32 = 24.8;
 pub const S_II_DIAMETER_M: f32 = 10.1;
-pub const S_IVb_HEIGHT_M: f32 = 17.8;
-pub const S_IVb_DIAMETER_M: f32 = 6.6;
+pub const S_IVB_HEIGHT_M: f32 = 17.8;
+pub const S_IVB_DIAMETER_M: f32 = 6.6;
 pub const IU_HEIGHT_M: f32 = 0.9;
 pub const IU_DIAMETER_M: f32 = 6.6;
 pub const SLA_HEIGHT_M: f32 = 6.4;
@@ -99,8 +88,8 @@ pub const S_IC_HEIGHT: f32 = S_IC_HEIGHT_M * SATURN_V_SCALE;
 pub const S_IC_RADIUS: f32 = (S_IC_DIAMETER_M * SATURN_V_SCALE) / 2.0;
 pub const S_II_HEIGHT: f32 = S_II_HEIGHT_M * SATURN_V_SCALE;
 pub const S_II_RADIUS: f32 = (S_II_DIAMETER_M * SATURN_V_SCALE) / 2.0;
-pub const S_IVb_HEIGHT: f32 = S_IVb_HEIGHT_M * SATURN_V_SCALE;
-pub const S_IVb_RADIUS: f32 = (S_IVb_DIAMETER_M * SATURN_V_SCALE) / 2.0;
+pub const S_IVB_HEIGHT: f32 = S_IVB_HEIGHT_M * SATURN_V_SCALE;
+pub const S_IVB_RADIUS: f32 = (S_IVB_DIAMETER_M * SATURN_V_SCALE) / 2.0;
 pub const IU_HEIGHT: f32 = IU_HEIGHT_M * SATURN_V_SCALE;
 pub const IU_RADIUS: f32 = (IU_DIAMETER_M * SATURN_V_SCALE) / 2.0;
 pub const SLA_HEIGHT: f32 = SLA_HEIGHT_M * SATURN_V_SCALE;
@@ -124,7 +113,7 @@ pub const SATURN_V_TOTAL_HEIGHT: f32 = S_IC_HEIGHT
     + INTERSTAGE_1_HEIGHT
     + S_II_HEIGHT
     + INTERSTAGE_2_HEIGHT
-    + S_IVb_HEIGHT
+    + S_IVB_HEIGHT
     + IU_HEIGHT
     + SLA_HEIGHT
     + SM_HEIGHT
@@ -135,5 +124,5 @@ pub const SATURN_V_TOTAL_HEIGHT: f32 = S_IC_HEIGHT
 pub const CM_CENTER_OFFSET: f32 = -SATURN_V_TOTAL_HEIGHT * 0.5
     + S_IC_HEIGHT + INTERSTAGE_1_HEIGHT
     + S_II_HEIGHT + INTERSTAGE_2_HEIGHT
-    + S_IVb_HEIGHT + IU_HEIGHT + SLA_HEIGHT + SM_HEIGHT
+    + S_IVB_HEIGHT + IU_HEIGHT + SLA_HEIGHT + SM_HEIGHT
     + CSM_HEIGHT * 0.5;

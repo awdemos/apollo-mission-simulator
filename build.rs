@@ -30,5 +30,6 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", lib_dir.display());
     println!("cargo:rustc-link-lib=static=yaAGC");
     println!("cargo:rerun-if-changed={}", lib_dir.join("libyaAGC.a").display());
+    println!("cargo:rerun-if-changed=src/virtual_agc_shim.c");
     println!("cargo:rerun-if-env-changed=VIRTUALAGC_DIR");
 }

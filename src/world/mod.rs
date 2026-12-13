@@ -71,6 +71,16 @@ pub const LAUNCH_SITE_LAT: f32 = 28.6082_f32.to_radians();
 pub const LAUNCH_SITE_LON: f32 = -80.6040_f32.to_radians();
 pub const EARTH_RADIUS: f32 = 10.0;
 
+// Telemetry scaling. The sim runs in game units: EARTH_RADIUS = 10 units
+// ~ 6371 km, and the orbital tuning (OrbitalParameters: G = 0.01,
+// M_earth = 400) makes a surface-grazing circular orbit run at
+// v_circ = sqrt(G*M/r) = sqrt(0.01*400/10) = 0.6325 units/s ~ 7.9 km/s.
+// Readouts convert through these so the km / km/s labels on screen are
+// honest instead of mislabelled game units.
+pub const GAME_UNIT_TO_KM: f32 = 6371.0 / 10.0;
+/// 7.9 / 0.6325 (f32::sqrt is not const, so the quotient is a literal)
+pub const GAME_UNIT_VELOCITY_TO_KMS: f32 = 12.49;
+
 fn spawn_earth(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -191,7 +201,7 @@ fn spawn_launch_complex(
         ..default()
     });
 
-    let ground_mat = materials.add(StandardMaterial {
+    let _ground_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.25, 0.45, 0.18),
         metallic: 0.0,
         perceptual_roughness: 0.95,
@@ -215,7 +225,7 @@ fn spawn_launch_complex(
         ..default()
     });
 
-    let tree_mat = materials.add(StandardMaterial {
+    let _tree_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.15, 0.45, 0.12),
         metallic: 0.0,
         perceptual_roughness: 0.9,
@@ -628,7 +638,7 @@ fn spawn_launch_complex(
             (10.6, 4.90, 0.18, "Arm 9: Emergency egress"),
         ];
 
-        for (idx, (arm_y, arm_length, arm_width, _name)) in arm_data.iter().enumerate() {
+        for (_idx, (arm_y, arm_length, arm_width, _name)) in arm_data.iter().enumerate() {
             let arm_thickness = 0.07_f32;
             let arm_mesh = meshes.add(Cuboid::new(*arm_length, arm_thickness, *arm_width));
             let truss_len = arm_length * 0.45;
@@ -643,11 +653,9 @@ fn spawn_launch_complex(
                     ..default()
                 },
                 crate::spacecraft::SwingArm {
-                    arm_index: idx as u32,
                     retracted: 0.0,
                     tower_offset: tower_offset_x,
                     arm_length: *arm_length,
-                    arm_y: *arm_y,
                 },
             )).with_children(|arm_parent| {
                 arm_parent.spawn(PbrBundle {
@@ -1247,5 +1255,52 @@ fn orbit_moon(
         let true_anomaly = 2.0 * ((1.0 + moon.eccentricity).sqrt() * (eccentric_anomaly / 2.0).sin())
             .atan2((1.0 - moon.eccentricity).sqrt() * (eccentric_anomaly / 2.0).cos());
         transform.rotation = Quat::from_rotation_y(-true_anomaly as f32);
+    }
+}
+
+#[cfg(test)]
+mod kepler_tests {
+    use super::solve_keplers_equation;
+    use std::f64::consts::PI;
+
+    /// The eccentric anomaly must satisfy Kepler's equation M = E - e·sin(E)
+    /// to solver tolerance, across the eccentricity range the solar system
+    /// and lunar orbit actually use (Moon e ≈ 0.0549).
+    #[test]
+    fn kepler_roundtrip_residuals() {
+        for &e in &[0.0_f64, 0.0549, 0.2, 0.5] {
+            for &m in &[-4.0 * PI, -1.0, -0.3, 0.0, 0.3, 1.0, 4.0 * PI] {
+                let e_anom = solve_keplers_equation(m, e);
+                let residual = e_anom - e * e_anom.sin() - m;
+                assert!(
+                    residual.abs() < 1e-9,
+                    "M={m} e={e}: residual {residual} too large"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn kepler_circular_orbit_is_identity() {
+        for &m in &[-2.0, 0.0, 1.0] {
+            let e_anom = solve_keplers_equation(m, 0.0);
+            assert!((e_anom - m).abs() < 1e-12, "M={m} gave E={e_anom}");
+        }
+    }
+
+    #[test]
+    fn kepler_moon_like_orbit_monotonic_and_bounded() {
+        // Over a full revolution the anomaly must advance monotonically with
+        // the mean anomaly (a broken solver would fold back on itself).
+        let e = 0.0549;
+        let mut prev = f64::NEG_INFINITY;
+        for i in 0..=64 {
+            let m = 2.0 * PI * (i as f64) / 64.0;
+            let e_anom = solve_keplers_equation(m, e);
+            assert!(e_anom > prev, "E not monotonic at M={m}");
+            prev = e_anom;
+            // |E - M| <= e for e < 1 (standard Kepler bound).
+            assert!((e_anom - m).abs() <= e + 1e-9);
+        }
     }
 }

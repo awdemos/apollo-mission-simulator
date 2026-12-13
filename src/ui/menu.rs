@@ -67,7 +67,6 @@ struct TextInput {
     field: InputField,
     value: String,
     focused: bool,
-    cursor_blink: f32,
 }
 
 #[derive(Component)]
@@ -83,7 +82,6 @@ enum InputField {
 #[derive(Clone)]
 enum MenuAction {
     NewMission,
-    Settings,
     Quit,
     Launch,
     Back,
@@ -662,7 +660,7 @@ fn despawn_menu_entities(
     query: Query<Entity, With<MenuEntity>>,
 ) {
     for entity in query.iter() {
-        if let Some(mut e) = commands.get_entity(entity) {
+        if let Some(e) = commands.get_entity(entity) {
             e.despawn_recursive();
         }
     }
@@ -686,7 +684,7 @@ fn despawn_menu_camera(
     query: Query<Entity, With<MenuCamera>>,
 ) {
     for entity in query.iter() {
-        if let Some(mut e) = commands.get_entity(entity) {
+        if let Some(e) = commands.get_entity(entity) {
             e.despawn_recursive();
         }
     }
@@ -1069,7 +1067,6 @@ fn spawn_text_input(
                 field,
                 value: value.to_string(),
                 focused: false,
-                cursor_blink: 0.0,
             },
             MenuEntity,
         ))
@@ -1262,130 +1259,12 @@ fn update_launch_button_state(
                     if let Ok(mut text) = text_query.get_mut(*child) {
                         for section in text.sections.iter_mut() {
                             section.style.color = DISABLED_COLOR;
+                        }
                     }
                 }
             }
         }
     }
-}
-
-fn menu_mouse_click_handler(
-    mouse_button: Res<ButtonInput<MouseButton>>,
-    button_query: Query<(&Interaction, &MenuButton)>,
-    mut next_state: ResMut<NextState<crate::game_state::AppState>>,
-    mut mission_config: ResMut<crate::game_state::MissionConfig>,
-    mut app_exit_events: EventWriter<AppExit>,
-    mut game_stats: ResMut<crate::game_state::GameStats>,
-    game_world_query: Query<Entity, With<crate::game_state::GameWorldEntity>>,
-    mut commands: Commands,
-    overlay_query: Query<Entity, With<MenuOverlayPanel>>,
-    asset_server: Res<AssetServer>,
-) {
-    if !mouse_button.just_pressed(MouseButton::Left) {
-        return;
-    }
-
-    for (interaction, button) in button_query.iter() {
-        if *interaction == Interaction::Hovered || *interaction == Interaction::Pressed {
-            match &button.action {
-                MenuAction::NewMission => {
-                    for entity in overlay_query.iter() {
-                        if let Some(mut e) = commands.get_entity(entity) {
-                            e.despawn_recursive();
-                        }
-                    }
-                    mission_config.commander_name.clear();
-                    mission_config.cmp_name.clear();
-                    mission_config.lmp_name.clear();
-                    next_state.set(crate::game_state::AppState::MissionSetup);
-                }
-                MenuAction::Settings => {}
-                MenuAction::Quit => {
-                    app_exit_events.send(AppExit::Success);
-                }
-                MenuAction::Launch => {
-                    for entity in overlay_query.iter() {
-                        if let Some(mut e) = commands.get_entity(entity) {
-                            e.despawn_recursive();
-                        }
-                    }
-                    next_state.set(crate::game_state::AppState::Loading);
-                }
-                MenuAction::Back => {
-                    for entity in overlay_query.iter() {
-                        if let Some(mut e) = commands.get_entity(entity) {
-                            e.despawn_recursive();
-                        }
-                    }
-                    next_state.set(crate::game_state::AppState::MainMenu);
-                }
-                MenuAction::Resume => {
-                    for entity in overlay_query.iter() {
-                        if let Some(mut e) = commands.get_entity(entity) {
-                            e.despawn_recursive();
-                        }
-                    }
-                    next_state.set(crate::game_state::AppState::InGame);
-                }
-                MenuAction::ReturnToMenu => {
-                    for entity in overlay_query.iter() {
-                        if let Some(mut e) = commands.get_entity(entity) {
-                            e.despawn_recursive();
-                        }
-                    }
-                    for entity in game_world_query.iter() {
-                        if let Some(mut e) = commands.get_entity(entity) {
-                            e.despawn_recursive();
-                        }
-                    }
-                    *game_stats = crate::game_state::GameStats::default();
-                    next_state.set(crate::game_state::AppState::MainMenu);
-                }
-                MenuAction::SelectMission(id) => {
-                    mission_config.mission_id = id.clone();
-                }
-                MenuAction::SelectDifficulty(diff) => {
-                    mission_config.difficulty = *diff;
-                }
-                MenuAction::SelectHoustonMode(mode) => {
-                    let can_use = match mode {
-                        crate::game_state::HoustonMode::Classic => true,
-                        crate::game_state::HoustonMode::Enhanced => {
-                            crate::game_state::HoustonMode::enhanced_available()
-                        }
-                    };
-                    if can_use {
-                        mission_config.houston_mode = *mode;
-                    }
-                }
-                MenuAction::ShowSavedGames => {
-                    for entity in overlay_query.iter() {
-                        if let Some(mut e) = commands.get_entity(entity) {
-                            e.despawn_recursive();
-                        }
-                    }
-                    spawn_saved_games_overlay(&mut commands, &asset_server);
-                }
-                MenuAction::ShowComputerOptions => {
-                    for entity in overlay_query.iter() {
-                        if let Some(mut e) = commands.get_entity(entity) {
-                            e.despawn_recursive();
-                        }
-                    }
-                    spawn_computer_options_overlay(&mut commands, &asset_server);
-                }
-                MenuAction::CloseOverlay => {
-                    for entity in overlay_query.iter() {
-                        if let Some(mut e) = commands.get_entity(entity) {
-                            e.despawn_recursive();
-                        }
-                    }
-                }
-            }
-            break;
-        }
-    }
-}
 }
 
 fn update_mission_selector_state(
@@ -1486,34 +1365,33 @@ fn menu_action_handler(
         match &button.action {
             MenuAction::NewMission => {
                 for entity in overlay_query.iter() {
-                    if let Some(mut e) = commands.get_entity(entity) {
+                    if let Some(e) = commands.get_entity(entity) {
                         e.despawn_recursive();
                     }
                 }
                 mission_config.commander_name.clear();
                 mission_config.cmp_name.clear();
                 mission_config.lmp_name.clear();
-                next_state.set(crate::game_state::AppState::MissionSetup);
+                next_state.set(crate::game_state::AppState::Intro);
             }
-            MenuAction::Settings => {}
             MenuAction::Quit => {
                 app_exit_events.send(AppExit::Success);
             }
             MenuAction::Launch => {
                 for entity in overlay_query.iter() {
-                    if let Some(mut e) = commands.get_entity(entity) {
+                    if let Some(e) = commands.get_entity(entity) {
                         e.despawn_recursive();
                     }
                 }
                 if mission_config.all_crew_named() {
-                    next_state.set(crate::game_state::AppState::Loading);
+                    next_state.set(crate::game_state::AppState::CrewIntro);
                 } else {
                     spawn_error_overlay(&mut commands, &asset_server, "Please name all three crew members before launching.");
                 }
             }
             MenuAction::Back => {
                 for entity in overlay_query.iter() {
-                    if let Some(mut e) = commands.get_entity(entity) {
+                    if let Some(e) = commands.get_entity(entity) {
                         e.despawn_recursive();
                     }
                 }
@@ -1521,7 +1399,7 @@ fn menu_action_handler(
             }
             MenuAction::Resume => {
                 for entity in overlay_query.iter() {
-                    if let Some(mut e) = commands.get_entity(entity) {
+                    if let Some(e) = commands.get_entity(entity) {
                         e.despawn_recursive();
                     }
                 }
@@ -1529,12 +1407,12 @@ fn menu_action_handler(
             }
             MenuAction::ReturnToMenu => {
                 for entity in overlay_query.iter() {
-                    if let Some(mut e) = commands.get_entity(entity) {
+                    if let Some(e) = commands.get_entity(entity) {
                         e.despawn_recursive();
                     }
                 }
                 for entity in game_world_query.iter() {
-                    if let Some(mut e) = commands.get_entity(entity) {
+                    if let Some(e) = commands.get_entity(entity) {
                         e.despawn_recursive();
                     }
                 }
@@ -1560,7 +1438,7 @@ fn menu_action_handler(
             }
             MenuAction::ShowSavedGames => {
                 for entity in overlay_query.iter() {
-                    if let Some(mut e) = commands.get_entity(entity) {
+                    if let Some(e) = commands.get_entity(entity) {
                         e.despawn_recursive();
                     }
                 }
@@ -1568,7 +1446,7 @@ fn menu_action_handler(
             }
             MenuAction::ShowComputerOptions => {
                 for entity in overlay_query.iter() {
-                    if let Some(mut e) = commands.get_entity(entity) {
+                    if let Some(e) = commands.get_entity(entity) {
                         e.despawn_recursive();
                     }
                 }
@@ -1576,7 +1454,7 @@ fn menu_action_handler(
             }
             MenuAction::CloseOverlay => {
                 for entity in overlay_query.iter() {
-                    if let Some(mut e) = commands.get_entity(entity) {
+                    if let Some(e) = commands.get_entity(entity) {
                         e.despawn_recursive();
                     }
                 }

@@ -6,7 +6,9 @@ use bevy::pbr::CascadeShadowConfigBuilder;
 pub enum AppState {
     #[default]
     MainMenu,
+    Intro,
     MissionSetup,
+    CrewIntro,
     Loading,
     InGame,
     Paused,
@@ -26,7 +28,9 @@ impl Plugin for GameStatePlugin {
             .add_systems(Update, check_game_over.run_if(in_state(AppState::InGame)))
             .add_systems(OnEnter(AppState::Paused), show_cursor)
             .add_systems(OnEnter(AppState::MainMenu), show_cursor)
+            .add_systems(OnEnter(AppState::Intro), show_cursor)
             .add_systems(OnEnter(AppState::MissionSetup), show_cursor)
+            .add_systems(OnEnter(AppState::CrewIntro), show_cursor)
             .add_systems(OnEnter(AppState::Loading), spawn_game_world)
             .add_systems(Update, transition_loading_to_ingame.run_if(in_state(AppState::Loading)))
             .add_systems(OnEnter(AppState::GameOver), show_cursor);
@@ -59,7 +63,9 @@ impl Default for MissionConfig {
 
 impl MissionConfig {
     pub fn all_crew_named(&self) -> bool {
-        true
+        !self.commander_name.trim().is_empty()
+            && !self.cmp_name.trim().is_empty()
+            && !self.lmp_name.trim().is_empty()
     }
 }
 
@@ -76,24 +82,6 @@ impl Default for Difficulty {
     }
 }
 
-impl Difficulty {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Difficulty::Normal => "NORMAL",
-            Difficulty::Hard => "HARD",
-            Difficulty::Realistic => "REALISTIC",
-        }
-    }
-
-    pub fn description(&self) -> &'static str {
-        match self {
-            Difficulty::Normal => "More forgiving faults, full ground control assistance",
-            Difficulty::Hard => "Realistic fault rates, partial ground control",
-            Difficulty::Realistic => "Historical accuracy, comm blackouts, no HUD assistance",
-        }
-    }
-}
-
 /// Houston Radio mode for LLM-enhanced ground control dialogue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HoustonMode {
@@ -105,20 +93,6 @@ pub enum HoustonMode {
 }
 
 impl HoustonMode {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            HoustonMode::Classic => "CLASSIC",
-            HoustonMode::Enhanced => "ENHANCED",
-        }
-    }
-
-    pub fn label(&self) -> &'static str {
-        match self {
-            HoustonMode::Classic => "Classic",
-            HoustonMode::Enhanced => "Enhanced",
-        }
-    }
-
     pub fn enhanced_available() -> bool {
         std::env::var("HOUSTON_LLM_API_KEY").is_ok()
     }
@@ -133,6 +107,9 @@ pub struct GameStats {
     pub mission_result: MissionResult,
 }
 
+/// Catalog: the game-over UI handles Success, but no win
+/// condition is implemented yet - missions end in loss or free flight.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MissionResult {
     #[default]
@@ -227,6 +204,7 @@ fn spawn_game_world(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mission_config: Res<MissionConfig>,
     mut mission_state: ResMut<crate::mission::MissionState>,
+    mut mission_timeline: ResMut<crate::mission::MissionTimeline>,
     mut fault_manager: ResMut<crate::faults::FaultManager>,
     cache: Res<crate::spacecraft::CmMeshCache>,
     existing_camera: Query<Entity, With<Camera3d>>,
@@ -237,6 +215,10 @@ fn spawn_game_world(
     mission_state.mission_time = 0.0;
     mission_state.is_running = true;
     mission_state.log.clear();
+    // Fresh game: time-driven procedure events (A11 staging marks, A13
+    // MET 55:00 explosion) must be able to fire again even on a restart of
+    // the same mission id, where the mission-change tracking wouldn't.
+    mission_timeline.reset();
 
     fault_manager.load_scripted_faults(&mission_config.mission_id);
     fault_manager.set_difficulty(match mission_config.difficulty {
@@ -394,19 +376,6 @@ fn spawn_game_world(
     }
 }
 
-fn create_rcs_quad(id: &str, enabled: bool) -> crate::systems::RcsQuad {
-    crate::systems::RcsQuad {
-        id: id.to_string(),
-        thrusters: [
-            crate::systems::RcsThruster { thrust_n: 445.0, status: crate::systems::SystemStatus::Nominal, fired_count: 0 },
-            crate::systems::RcsThruster { thrust_n: 445.0, status: crate::systems::SystemStatus::Nominal, fired_count: 0 },
-            crate::systems::RcsThruster { thrust_n: 445.0, status: crate::systems::SystemStatus::Nominal, fired_count: 0 },
-            crate::systems::RcsThruster { thrust_n: 445.0, status: crate::systems::SystemStatus::Nominal, fired_count: 0 },
-        ],
-        enabled,
-    }
-}
-
 fn transition_loading_to_ingame(
     mut next_state: ResMut<NextState<AppState>>,
     time: Res<Time>,
@@ -416,5 +385,32 @@ fn transition_loading_to_ingame(
     if *timer >= 0.5 {
         next_state.set(AppState::InGame);
         *timer = 0.0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Regression for the crew-name validation fix on this line of work:
+    /// launch must stay gated until all three crew names are non-empty, and
+    /// whitespace-only names must not slip through (the trim() half of the
+    /// fix). See src/ui/menu.rs gating on all_crew_named().
+    #[test]
+    fn all_crew_named_requires_every_name() {
+        let mut cfg = MissionConfig::default();
+        assert!(!cfg.all_crew_named(), "empty crew must not launch");
+
+        cfg.commander_name = "Armstrong".to_string();
+        assert!(!cfg.all_crew_named(), "one of three named is not enough");
+
+        cfg.cmp_name = "Collins".to_string();
+        assert!(!cfg.all_crew_named(), "two of three named is not enough");
+
+        cfg.lmp_name = "   ".to_string();
+        assert!(!cfg.all_crew_named(), "whitespace-only name must not count");
+
+        cfg.lmp_name = "Aldrin".to_string();
+        assert!(cfg.all_crew_named());
     }
 }

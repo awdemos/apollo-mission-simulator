@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy_egui::{egui, EguiContexts, EguiPlugin, EguiSet};
-use crate::virtual_agc::{VirtualAgc, AgcChannel, DskyKey, key_to_channel_value};
-use crate::panels::{PanelInteraction, DskyDisplay, DskyDigit, DskySign, DskyKeyType, DskyStatusLights};
+use crate::virtual_agc::{VirtualAgc, DskyKey};
+use crate::panels::{PanelInteraction, DskyDisplay, DskyDigit, DskySign, DskyKeyType};
 use std::path::Path;
 use chrono::Timelike;
 
@@ -117,6 +117,9 @@ impl Default for Annunciators {
     }
 }
 
+/// Catalog: Data is never entered - DSKY data-entry mode is not
+/// wired; VERB/NOUN entry covers the pro/canned sequences today.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryMode {
     Verb,
@@ -125,7 +128,13 @@ pub enum EntryMode {
 }
 
 fn init_virtual_agc(mut state: ResMut<AgcState>) {
-    let mut agc = VirtualAgc::new();
+    let mut agc = match VirtualAgc::new() {
+        Ok(agc) => agc,
+        Err(e) => {
+            warn!("Failed to allocate AGC state: {}. AGC disabled.", e);
+            return;
+        }
+    };
     
     let bin_path = Path::new("assets/agc/Comanche055.bin");
     if bin_path.exists() {
@@ -152,53 +161,71 @@ fn init_virtual_agc(mut state: ResMut<AgcState>) {
     state.virtual_agc = Some(agc);
 }
 
-fn step_agc(mut state: ResMut<AgcState>) {
+/// AGC engine cycles per rendered frame at TimeScale 1.0. One `agc.step()`
+/// is exactly one machine cycle (virtualagc agc_engine.c), and the real AGC
+/// executes ~10^4-10^5 cycles/s, which at 60 fps is ~200-1700 cycles/frame;
+/// 600 sits mid-range so the ROM runs at a realistic rate at 1x.
+const AGC_CYCLES_PER_FRAME: f32 = 600.0;
+/// Hard cap so high time warp can't stall the frame in the engine loop.
+const AGC_MAX_CYCLES_PER_FRAME: u32 = 6_000;
+
+fn step_agc(time_scale: Res<crate::TimeScale>, mut state: ResMut<AgcState>) {
     let keys: Vec<DskyKey> = state.key_buffer.drain(..).collect();
     
     if let Some(ref mut agc) = state.virtual_agc {
-        agc.step();
-        
+        // Queue keypresses BEFORE stepping: the engine delivers them through
+        // its ChannelInput hook during the step and raises the keyboard
+        // interrupt for channel 0o15 (SocketAPI.c pattern), so the running
+        // program actually services the DSKY.
         for key in keys {
-            let value = key_to_channel_value(key);
-            agc.write_io(AgcChannel::DskyKeyboard as i32, value);
+            agc.queue_key(key);
         }
-        
-        agc.channel_routine();
+
+        // Step proportional to the simulation time scale instead of one
+        // cycle per frame: at 1x/60fps a single step ran Comanche055 ~1000x
+        // slower than the real vehicle and decoupled further at 100x warp.
+        let cycles = (time_scale.multiplier * AGC_CYCLES_PER_FRAME)
+            .round()
+            .clamp(1.0, AGC_MAX_CYCLES_PER_FRAME as f32) as u32;
+        for _ in 0..cycles {
+            agc.step();
+        }
+
+        // Pull the AGC's channel output (display digits, annunciators,
+        // lights) into the DSKY tracker and release the momentary PRO line.
+        agc.pump_outputs();
     }
 }
 
 fn read_dsky_channels(mut state: ResMut<AgcState>) {
-    if let Some(ref mut agc) = state.virtual_agc {
-        let (prog, verb, noun, r1, r2, r3, lights) = {
-            let dsky = agc.get_dsky_state();
-            (
-                dsky.prog,
-                dsky.verb,
-                dsky.noun,
-                DisplayRegister { sign: dsky.r1_sign, digits: dsky.r1 },
-                DisplayRegister { sign: dsky.r2_sign, digits: dsky.r2 },
-                DisplayRegister { sign: dsky.r3_sign, digits: dsky.r3 },
-                dsky.lights,
-            )
-        };
+    if let Some(ref agc) = state.virtual_agc {
+        let dsky = agc.dsky_snapshot();
 
-        state.program = prog[0] * 10 + prog[1];
-        state.verb = verb;
-        state.noun = noun;
-        state.r1 = r1;
-        state.r2 = r2;
-        state.r3 = r3;
+        // Digits the AGC has not driven (BLANK) show as 0 in the packed
+        // PROG/VERB/NOUN fields, matching the previous display model.
+        let digit = |d: u8| if d > 9 { 0 } else { d };
 
-        state.annunciators.uplink_acty = (lights & 0o00001) != 0;
-        state.annunciators.no_att = (lights & 0o00002) != 0;
-        state.annunciators.stby = (lights & 0o00004) != 0;
-        state.annunciators.key_rel = (lights & 0o00010) != 0;
-        state.annunciators.opr_err = (lights & 0o00020) != 0;
-        state.annunciators.restart = (lights & 0o00040) != 0;
-        state.annunciators.tracker = (lights & 0o00100) != 0;
-        state.annunciators.prog = (lights & 0o00200) != 0;
-        state.annunciators.temp = (lights & 0o00400) != 0;
-        state.annunciators.gimbal_lock = (lights & 0o01000) != 0;
+        state.program = digit(dsky.prog[0]) * 10 + digit(dsky.prog[1]);
+        state.verb = [digit(dsky.verb[0]), digit(dsky.verb[1])];
+        state.noun = [digit(dsky.noun[0]), digit(dsky.noun[1])];
+        state.r1 = DisplayRegister { sign: dsky.r1_sign(), digits: dsky.r1 };
+        state.r2 = DisplayRegister { sign: dsky.r2_sign(), digits: dsky.r2 };
+        state.r3 = DisplayRegister { sign: dsky.r3_sign(), digits: dsky.r3 };
+
+        // Real yaDSKY2 light layout (yaDSKY2.cpp Inds[] + agc_engine.h
+        // DSKY_* bits): lights on channel 0o163, UPLINK/TEMP annunciators on
+        // channel 0o11, latched annunciator row on channel 0o10.
+        state.annunciators.uplink_acty = (dsky.annunciators & 0o4) != 0;
+        state.annunciators.no_att = (dsky.latched & 0o10) != 0;
+        state.annunciators.stby = (dsky.lights & 0o400) != 0;
+        state.annunciators.key_rel = (dsky.lights & 0o20) != 0;
+        state.annunciators.opr_err = (dsky.lights & 0o100) != 0;
+        state.annunciators.restart = (dsky.lights & 0o200) != 0;
+        state.annunciators.tracker = (dsky.latched & 0o200) != 0;
+        state.annunciators.prog = (dsky.latched & 0o400) != 0;
+        state.annunciators.temp =
+            ((dsky.lights & 0o10) | (dsky.annunciators & 0o10)) != 0;
+        state.annunciators.gimbal_lock = (dsky.latched & 0o40) != 0;
     }
 }
 
@@ -343,7 +370,7 @@ fn dsky_key_type_to_virtual(key_type: DskyKeyType) -> Option<DskyKey> {
         DskyKeyType::Number(9) => Some(DskyKey::Nine),
         DskyKeyType::Clear => Some(DskyKey::Clear),
         DskyKeyType::Enter => Some(DskyKey::Enter),
-        DskyKeyType::KeyRel => Some(DskyKey::Proceed),
+        DskyKeyType::KeyRel => Some(DskyKey::KeyRel),
         DskyKeyType::Reset => Some(DskyKey::Reset),
         DskyKeyType::Pro => Some(DskyKey::Proceed),
         _ => None,
@@ -406,19 +433,6 @@ fn display_register_to_dsky(reg: &DisplayRegister) -> ([DskyDigit; 5], DskySign)
     (digits, sign)
 }
 
-fn decode_register(value: i32) -> DisplayRegister {
-    let sign = if (value & 0o40000) != 0 { '-' } else { '+' };
-    let mut digits = [0u8; 5];
-    let mut v = value & 0o37777;
-    
-    for i in (0..5).rev() {
-        digits[i] = (v % 10) as u8;
-        v /= 10;
-    }
-    
-    DisplayRegister { sign, digits }
-}
-
 fn debug_agc_dsky_sync(
     state: Res<AgcState>,
     dsky_query: Query<&DskyDisplay>,
@@ -452,7 +466,7 @@ fn dsky_ui(
     let ctx = contexts.ctx_mut();
     let mut frame = egui::Frame::window(&ctx.style());
     frame.fill = egui::Color32::from_rgb(28, 30, 26);
-    frame.stroke = egui::Stroke::new(2.0, egui::Color32::from_rgb(55, 58, 50));
+    frame.stroke = egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(55, 58, 50));
     frame.rounding = egui::Rounding::same(4.0);
     frame.inner_margin = egui::Margin::same(8.0);
 
@@ -558,7 +572,15 @@ fn display_register_styled(
         ui.label(egui::RichText::new(format!("{}:", label)).font(label_font.clone()).color(label_color));
         ui.label(egui::RichText::new(format!("{}", reg.sign)).font(font.clone()).color(glow_on));
         for d in &reg.digits {
-            let txt = if *d == 0 { "0".to_string() } else { format!("{}", d) };
+            // BLANK digits (never driven by the AGC) render as spaces, like
+            // unlit 7-segment windows on the real DSKY.
+            let txt = if *d == 0 {
+                "0".to_string()
+            } else if (1..=9).contains(d) {
+                format!("{}", d)
+            } else {
+                " ".to_string()
+            };
             ui.label(egui::RichText::new(txt).font(font.clone()).color(glow_on).background_color(glow_dim));
         }
     });
@@ -591,6 +613,10 @@ fn dsky_keyboard_styled(
     let button_size = egui::vec2(48.0, 28.0);
     let key_font = egui::FontId::monospace(10.0);
 
+    // Single injection path: every button emits PanelInteraction::KeyPressed,
+    // which read_3d_dsky_keys turns into a key_buffer entry. The egui panel
+    // used to push into key_buffer here as well, doubling every keystroke
+    // (and desyncing the fake entry state from the real one).
     let mut emit_click = |key_type: crate::panels::DskyKeyType| {
         panel_events.send(crate::panels::PanelInteraction::KeyPressed(
             Entity::PLACEHOLDER,
@@ -601,7 +627,7 @@ fn dsky_keyboard_styled(
     let key_btn = |ui: &mut egui::Ui, label: &str, size: egui::Vec2| -> egui::Response {
         let btn = egui::Button::new(egui::RichText::new(label).font(key_font.clone()).color(egui::Color32::from_rgb(200, 200, 190)))
             .fill(egui::Color32::from_rgb(45, 48, 40))
-            .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(65, 68, 58)))
+            .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(65, 68, 58)))
             .rounding(egui::Rounding::same(2.0));
         ui.add_sized(size, btn)
     };
@@ -609,7 +635,6 @@ fn dsky_keyboard_styled(
     ui.horizontal(|ui| {
         if key_btn(ui, "VERB", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Verb);
-            state.key_buffer.push(DskyKey::Verb);
             state.is_verb_entry = true;
             state.is_noun_entry = false;
             state.current_entry.clear();
@@ -617,7 +642,6 @@ fn dsky_keyboard_styled(
         }
         if key_btn(ui, "NOUN", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Noun);
-            state.key_buffer.push(DskyKey::Noun);
             state.is_verb_entry = false;
             state.is_noun_entry = true;
             state.current_entry.clear();
@@ -625,12 +649,10 @@ fn dsky_keyboard_styled(
         }
         if key_btn(ui, "+", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Plus);
-            state.key_buffer.push(DskyKey::Plus);
             handle_key(state, b'+');
         }
         if key_btn(ui, "-", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Minus);
-            state.key_buffer.push(DskyKey::Minus);
             handle_key(state, b'-');
         }
     });
@@ -641,19 +663,6 @@ fn dsky_keyboard_styled(
                 let num = row * 3 + col + 1;
                 if key_btn(ui, &format!("{}", num), button_size).clicked() {
                     emit_click(crate::panels::DskyKeyType::Number(num as u8));
-                    let key = match num {
-                        1 => DskyKey::One,
-                        2 => DskyKey::Two,
-                        3 => DskyKey::Three,
-                        4 => DskyKey::Four,
-                        5 => DskyKey::Five,
-                        6 => DskyKey::Six,
-                        7 => DskyKey::Seven,
-                        8 => DskyKey::Eight,
-                        9 => DskyKey::Nine,
-                        _ => DskyKey::Zero,
-                    };
-                    state.key_buffer.push(key);
                     handle_key(state, b'0' + num as u8);
                 }
             }
@@ -663,12 +672,10 @@ fn dsky_keyboard_styled(
     ui.horizontal(|ui| {
         if key_btn(ui, "0", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Number(0));
-            state.key_buffer.push(DskyKey::Zero);
             handle_key(state, b'0');
         }
         if key_btn(ui, "CLR", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Clear);
-            state.key_buffer.push(DskyKey::Clear);
             state.current_entry.clear();
             if let Some(EntryMode::Verb) = state.entry_mode {
                 state.verb = [0, 0];
@@ -678,7 +685,6 @@ fn dsky_keyboard_styled(
         }
         if key_btn(ui, "ENTR", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Enter);
-            state.key_buffer.push(DskyKey::Enter);
             process_entry(state);
         }
     });
@@ -686,12 +692,10 @@ fn dsky_keyboard_styled(
     ui.horizontal(|ui| {
         if key_btn(ui, "RSET", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Reset);
-            state.key_buffer.push(DskyKey::Reset);
             reset_dsky(state);
         }
         if key_btn(ui, "PRO", button_size).clicked() {
             emit_click(crate::panels::DskyKeyType::Pro);
-            state.key_buffer.push(DskyKey::Proceed);
             state.annunciators.key_rel = false;
         }
         if key_btn(ui, "KEY REL", button_size).clicked() {

@@ -12,9 +12,6 @@ impl Plugin for CommunicationsPlugin {
                 update_telemetry_downlink,
                 process_uplink_commands,
                 update_signal_strength,
-                simulate_communications_hardware,
-                update_pll_tracking,
-                update_usb_multiplexer,
             ).run_if(in_state(crate::game_state::AppState::InGame)));
     }
 }
@@ -199,118 +196,6 @@ impl CommandWord {
     }
 }
 
-/// Up Data Link encoder with PSK sub-bit encoding
-/// Historical: 4 kHz clock divided to 2 kHz and 1 kHz for PSK (CuriousMarc Part 33)
-#[derive(Component, Debug, Clone)]
-pub struct UpDataLink {
-    pub clock_frequency_hz: f64,
-    pub sub_bit_rate_hz: f64,
-    pub phase_shift_degrees: f32,
-    pub command_queue: VecDeque<CommandWord>,
-    pub psk_encoder_state: PskEncoderState,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PskEncoderState {
-    Idle,
-    Encoding,
-    Transmitting,
-}
-
-impl Default for UpDataLink {
-    fn default() -> Self {
-        Self {
-            clock_frequency_hz: 4_000.0,
-            sub_bit_rate_hz: 2_000.0,
-            phase_shift_degrees: 180.0,
-            command_queue: VecDeque::new(),
-            psk_encoder_state: PskEncoderState::Idle,
-        }
-    }
-}
-
-// =============================================================================
-// EMERGENCY KEY TONE
-// =============================================================================
-
-/// Emergency key sends Morse code tone on 768 kHz subcarrier
-/// Used during Apollo 13 when main comm failed (CuriousMarc Part 31)
-#[derive(Component, Debug, Clone)]
-pub struct EmergencyKeyTone {
-    pub frequency_hz: f64,
-    pub tone_active: bool,
-    pub morse_buffer: VecDeque<char>,
-    pub current_symbol: Option<MorseSymbol>,
-    pub symbol_timer: f32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MorseSymbol {
-    Dot,
-    Dash,
-    LetterSpace,
-    WordSpace,
-}
-
-impl Default for EmergencyKeyTone {
-    fn default() -> Self {
-        Self {
-            frequency_hz: 768_000.0,
-            tone_active: false,
-            morse_buffer: VecDeque::new(),
-            current_symbol: None,
-            symbol_timer: 0.0,
-        }
-    }
-}
-
-// =============================================================================
-// USB MULTIPLEXER
-// =============================================================================
-
-/// Apollo Unified S-Band multiplexing model
-/// Carrier (2.2875 GHz) is PM-modulated with multiple subcarriers:
-/// - Voice: FM on 1.25 MHz subcarrier
-/// - Data: PSK on 1.024 MHz subcarrier  
-/// - Emergency: OOK tone on 768 kHz subcarrier (CuriousMarc Part 39)
-#[derive(Component, Debug, Clone)]
-pub struct UsbMultiplexer {
-    pub carrier_frequency_mhz: f64,
-    pub voice_subcarrier_khz: f64,
-    pub data_subcarrier_khz: f64,
-    pub emergency_subcarrier_khz: f64,
-    pub voice_modulation: ModulationType,
-    pub data_modulation: ModulationType,
-    pub emergency_modulation: ModulationType,
-    pub voice_enabled: bool,
-    pub data_enabled: bool,
-    pub emergency_enabled: bool,
-    pub voice_fm_deviation_khz: f64,
-    pub data_psk_phase_shift_degrees: f32,
-}
-
-impl Default for UsbMultiplexer {
-    fn default() -> Self {
-        Self {
-            carrier_frequency_mhz: 2287.5,
-            voice_subcarrier_khz: 1250.0,
-            data_subcarrier_khz: 1024.0,
-            emergency_subcarrier_khz: 768.0,
-            voice_modulation: ModulationType::FrequencyModulation,
-            data_modulation: ModulationType::PhaseShiftKeying,
-            emergency_modulation: ModulationType::OnOffKeying,
-            voice_enabled: true,
-            data_enabled: true,
-            emergency_enabled: false,
-            voice_fm_deviation_khz: 8.0,
-            data_psk_phase_shift_degrees: 180.0,
-        }
-    }
-}
-
-// =============================================================================
-// SIGNAL CONDITIONING EQUIPMENT (SCE)
-// =============================================================================
 
 /// Signal Conditioning Equipment processes analog sensor inputs before PCM
 /// "SCE to AUX" switched to auxiliary power during Apollo 12 (CuriousMarc Part 36)
@@ -318,10 +203,12 @@ impl Default for UsbMultiplexer {
 pub struct SignalConditioningEquipment {
     pub primary_power: bool,
     pub auxiliary_power: bool,
-    pub analog_inputs: Vec<AnalogInput>,
     pub signal_conditioner_status: SceStatus,
 }
 
+/// Catalog: Failed is never constructed - SCE failure routing is
+/// not wired into the master-alarm logic yet.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SceStatus {
     Primary,
@@ -330,63 +217,12 @@ pub enum SceStatus {
     Off,
 }
 
-#[derive(Debug, Clone)]
-pub struct AnalogInput {
-    pub channel_number: u16,
-    pub voltage: f32,
-    pub signal_type: SignalType,
-    pub conditioned: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SignalType {
-    Voltage,
-    Current,
-    Temperature,
-    Pressure,
-    Acceleration,
-}
-
 impl Default for SignalConditioningEquipment {
     fn default() -> Self {
         Self {
             primary_power: true,
             auxiliary_power: false,
-            analog_inputs: Vec::new(),
             signal_conditioner_status: SceStatus::Primary,
-        }
-    }
-}
-
-// =============================================================================
-// PLL CIRCUIT
-// =============================================================================
-
-/// Phase-Locked Loop for carrier tracking
-/// Apollo receivers tracked 2.2875 GHz carrier with Doppler shifts up to ±100 kHz (CuriousMarc Part 30)
-#[derive(Component, Debug, Clone)]
-pub struct PllCircuit {
-    pub center_frequency_mhz: f64,
-    pub loop_bandwidth_hz: f64,
-    pub locked: bool,
-    pub frequency_offset_hz: f64,
-    pub doppler_shift_hz: f64,
-    pub phase_error_degrees: f32,
-    pub lock_indicator: bool,
-    pub signal_to_noise_db: f32,
-}
-
-impl Default for PllCircuit {
-    fn default() -> Self {
-        Self {
-            center_frequency_mhz: 2287.5,
-            loop_bandwidth_hz: 100.0,
-            locked: true,
-            frequency_offset_hz: 0.0,
-            doppler_shift_hz: 0.0,
-            phase_error_degrees: 0.0,
-            lock_indicator: true,
-            signal_to_noise_db: 15.0,
         }
     }
 }
@@ -490,7 +326,6 @@ pub struct GroundControlState {
     pub uplink_status: UplinkStatus,
     pub last_command: Option<CommandWord>,
     pub command_queue: VecDeque<CommandWord>,
-    pub received_telemetry: VecDeque<TelemetryFrame>,
     pub capcom: String,
     pub flight_director: String,
     pub active_loop: VoiceLoop,
@@ -503,7 +338,6 @@ impl Default for GroundControlState {
             uplink_status: UplinkStatus::Standby,
             last_command: None,
             command_queue: VecDeque::new(),
-            received_telemetry: VecDeque::new(),
             capcom: "CAPCOM".to_string(),
             flight_director: "FLIGHT".to_string(),
             active_loop: VoiceLoop::Flight,
@@ -511,6 +345,9 @@ impl Default for GroundControlState {
     }
 }
 
+/// Catalog: only Houston is active; the other Manned Spaceflight
+/// Network sites are name-table entries for ground_station_name().
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GroundStation {
     Houston,
@@ -521,6 +358,9 @@ pub enum GroundStation {
     Guaymas,
 }
 
+/// Catalog: Transmitting/CommandRejected/Error describe uplink
+/// protocol states the simplified command path never enters.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UplinkStatus {
     Standby,
@@ -530,6 +370,9 @@ pub enum UplinkStatus {
     Error,
 }
 
+/// Catalog: MOCR voice loops; only Flight is active, the rest are
+/// name-table entries for voice_loop_name().
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VoiceLoop {
     Flight,
@@ -548,49 +391,15 @@ pub enum VoiceLoop {
 }
 
 // =============================================================================
-// USB EQUIPMENT
-// =============================================================================
-
-#[derive(Component)]
-pub struct UsbEquipment {
-    pub power_amplifier_temp: f32,
-    pub exciter_temp: f32,
-    pub receiver_agc: f32,
-    pub phase_lock: bool,
-    pub subcarrier_lock: bool,
-    pub bit_sync_lock: bool,
-    pub traveling_wave_tube_temp: f32,
-    pub transmitter_output_watts: f32,
-}
-
-impl Default for UsbEquipment {
-    fn default() -> Self {
-        Self {
-            power_amplifier_temp: 45.0,
-            exciter_temp: 35.0,
-            receiver_agc: 3.5,
-            phase_lock: true,
-            subcarrier_lock: true,
-            bit_sync_lock: true,
-            traveling_wave_tube_temp: 120.0,
-            transmitter_output_watts: 20.0,
-        }
-    }
-}
-
-// =============================================================================
 // SYSTEMS
 // =============================================================================
 
 fn setup_communications(mut commands: Commands) {
-    commands.spawn((
-        UsbEquipment::default(),
-        UsbMultiplexer::default(),
-        SignalConditioningEquipment::default(),
-        PllCircuit::default(),
-        UpDataLink::default(),
-        EmergencyKeyTone::default(),
-    ));
+    // Round 3: only the live signal-conditioning path is spawned. The PSK /
+    // Morse / USB-multiplexer / PLL / analog-input husks that used to live
+    // here were write-only - nothing outside this module ever read them -
+    // and were deleted rather than feature-gated.
+    commands.spawn(SignalConditioningEquipment::default());
 }
 
 fn update_telemetry_downlink(
@@ -636,106 +445,6 @@ fn update_signal_strength(mut comms: ResMut<CommunicationsBus>) {
     let noise = (comms.bit_error_rate * 1e6) as f32;
     comms.signal_strength = (base_strength - noise).clamp(0.0, 1.0);
     comms.snr_db = 15.0 + 10.0 * comms.signal_strength.log10();
-}
-
-fn simulate_communications_hardware(
-    mut usb_query: Query<&mut UsbEquipment>,
-    comms: Res<CommunicationsBus>,
-) {
-    for mut equipment in usb_query.iter_mut() {
-        equipment.power_amplifier_temp = 45.0 + (1.0 - comms.signal_strength) * 15.0;
-        equipment.exciter_temp = 35.0 + (1.0 - comms.signal_strength) * 10.0;
-        equipment.traveling_wave_tube_temp = 120.0 + (1.0 - comms.signal_strength) * 30.0;
-        equipment.transmitter_output_watts = 20.0 * comms.signal_strength;
-        
-        if comms.signal_strength < 0.2 {
-            equipment.phase_lock = false;
-            equipment.subcarrier_lock = false;
-            equipment.bit_sync_lock = false;
-        } else if comms.signal_strength < 0.4 {
-            equipment.phase_lock = true;
-            equipment.subcarrier_lock = false;
-            equipment.bit_sync_lock = false;
-        } else if comms.signal_strength < 0.6 {
-            equipment.phase_lock = true;
-            equipment.subcarrier_lock = true;
-            equipment.bit_sync_lock = false;
-        } else {
-            equipment.phase_lock = true;
-            equipment.subcarrier_lock = true;
-            equipment.bit_sync_lock = true;
-        }
-    }
-}
-
-fn update_pll_tracking(
-    mut pll_query: Query<&mut PllCircuit>,
-    comms: Res<CommunicationsBus>,
-    time: Res<Time>,
-) {
-    for mut pll in pll_query.iter_mut() {
-        // Simulate Doppler shift based on spacecraft velocity (simplified)
-        // In reality this would come from orbital mechanics
-        let doppler_variation = (time.elapsed_seconds() as f64 * 0.01).sin() * 50_000.0; // ±50 kHz
-        pll.doppler_shift_hz = doppler_variation;
-        pll.frequency_offset_hz = pll.doppler_shift_hz;
-        
-        // PLL lock depends on signal strength and SNR
-        let lock_threshold = 0.3;
-        let snr_lock_threshold = 8.0; // dB
-        
-        pll.locked = comms.signal_strength > lock_threshold && comms.snr_db > snr_lock_threshold;
-        pll.lock_indicator = pll.locked;
-        
-        if pll.locked {
-            pll.phase_error_degrees = (1.0 - comms.signal_strength) * 45.0;
-            pll.signal_to_noise_db = comms.snr_db;
-        } else {
-            pll.phase_error_degrees = 180.0;
-            pll.signal_to_noise_db = 0.0;
-        }
-    }
-}
-
-fn update_usb_multiplexer(
-    mut mux_query: Query<&mut UsbMultiplexer>,
-    comms: Res<CommunicationsBus>,
-) {
-    for mut mux in mux_query.iter_mut() {
-        // Enable/disable subcarriers based on comm mode
-        match comms.mode {
-            CommMode::TelemetryAndVoice => {
-                mux.voice_enabled = true;
-                mux.data_enabled = true;
-                mux.emergency_enabled = false;
-            }
-            CommMode::TelemetryOnly => {
-                mux.voice_enabled = false;
-                mux.data_enabled = true;
-                mux.emergency_enabled = false;
-            }
-            CommMode::VoiceOnly => {
-                mux.voice_enabled = true;
-                mux.data_enabled = false;
-                mux.emergency_enabled = false;
-            }
-            CommMode::Emergency => {
-                mux.voice_enabled = false;
-                mux.data_enabled = false;
-                mux.emergency_enabled = true;
-            }
-            CommMode::Ranging => {
-                mux.voice_enabled = false;
-                mux.data_enabled = false;
-                mux.emergency_enabled = false;
-            }
-            CommMode::Off => {
-                mux.voice_enabled = false;
-                mux.data_enabled = false;
-                mux.emergency_enabled = false;
-            }
-        }
-    }
 }
 
 // =============================================================================

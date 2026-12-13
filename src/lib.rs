@@ -183,6 +183,7 @@ pub struct InteriorCamera {
 }
 
 pub fn update_orbit_camera(
+    time: Res<Time>,
     camera_mode: Res<CameraMode>,
     keyboard: Res<ButtonInput<KeyCode>>,
     mouse_button: Res<ButtonInput<MouseButton>>,
@@ -233,7 +234,10 @@ pub fn update_orbit_camera(
         let offset = Vec3::new(x, y, z);
 
         let move_speed = 10.0;
-        let dt = 0.016;
+        // Real frame delta (was a hardcoded 0.016, so pan speed scaled with
+        // refresh rate — ~2.4x faster at 144 Hz than 60 Hz); clamped against
+        // stalls so a long frame can't teleport the camera.
+        let dt = time.delta_seconds().min(0.1);
         let forward = transform.forward();
         let right = transform.right();
         

@@ -199,11 +199,17 @@ fn telemetry_panel(
                 });
                 ui.horizontal(|ui| {
                     ui.label("Velocity:");
-                    ui.label(format!("{:.1} m/s", spacecraft.velocity.length()));
+                    ui.label(format!(
+                        "{:.2} km/s",
+                        spacecraft.velocity.length() * crate::world::GAME_UNIT_VELOCITY_TO_KMS
+                    ));
                 });
                 ui.horizontal(|ui| {
                     ui.label("Altitude:");
-                    ui.label(format!("{:.1} km", spacecraft.altitude));
+                    ui.label(format!(
+                        "{:.0} km",
+                        spacecraft.altitude * crate::world::GAME_UNIT_TO_KM
+                    ));
                 });
             }
         });

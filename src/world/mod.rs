@@ -1249,3 +1249,50 @@ fn orbit_moon(
         transform.rotation = Quat::from_rotation_y(-true_anomaly as f32);
     }
 }
+
+#[cfg(test)]
+mod kepler_tests {
+    use super::solve_keplers_equation;
+    use std::f64::consts::PI;
+
+    /// The eccentric anomaly must satisfy Kepler's equation M = E - e·sin(E)
+    /// to solver tolerance, across the eccentricity range the solar system
+    /// and lunar orbit actually use (Moon e ≈ 0.0549).
+    #[test]
+    fn kepler_roundtrip_residuals() {
+        for &e in &[0.0_f64, 0.0549, 0.2, 0.5] {
+            for &m in &[-4.0 * PI, -1.0, -0.3, 0.0, 0.3, 1.0, 4.0 * PI] {
+                let e_anom = solve_keplers_equation(m, e);
+                let residual = e_anom - e * e_anom.sin() - m;
+                assert!(
+                    residual.abs() < 1e-9,
+                    "M={m} e={e}: residual {residual} too large"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn kepler_circular_orbit_is_identity() {
+        for &m in &[-2.0, 0.0, 1.0] {
+            let e_anom = solve_keplers_equation(m, 0.0);
+            assert!((e_anom - m).abs() < 1e-12, "M={m} gave E={e_anom}");
+        }
+    }
+
+    #[test]
+    fn kepler_moon_like_orbit_monotonic_and_bounded() {
+        // Over a full revolution the anomaly must advance monotonically with
+        // the mean anomaly (a broken solver would fold back on itself).
+        let e = 0.0549;
+        let mut prev = f64::NEG_INFINITY;
+        for i in 0..=64 {
+            let m = 2.0 * PI * (i as f64) / 64.0;
+            let e_anom = solve_keplers_equation(m, e);
+            assert!(e_anom > prev, "E not monotonic at M={m}");
+            prev = e_anom;
+            // |E - M| <= e for e < 1 (standard Kepler bound).
+            assert!((e_anom - m).abs() <= e + 1e-9);
+        }
+    }
+}

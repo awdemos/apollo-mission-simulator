@@ -424,3 +424,30 @@ fn transition_loading_to_ingame(
         *timer = 0.0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Regression for the crew-name validation fix on this line of work:
+    /// launch must stay gated until all three crew names are non-empty, and
+    /// whitespace-only names must not slip through (the trim() half of the
+    /// fix). See src/ui/menu.rs gating on all_crew_named().
+    #[test]
+    fn all_crew_named_requires_every_name() {
+        let mut cfg = MissionConfig::default();
+        assert!(!cfg.all_crew_named(), "empty crew must not launch");
+
+        cfg.commander_name = "Armstrong".to_string();
+        assert!(!cfg.all_crew_named(), "one of three named is not enough");
+
+        cfg.cmp_name = "Collins".to_string();
+        assert!(!cfg.all_crew_named(), "two of three named is not enough");
+
+        cfg.lmp_name = "   ".to_string();
+        assert!(!cfg.all_crew_named(), "whitespace-only name must not count");
+
+        cfg.lmp_name = "Aldrin".to_string();
+        assert!(cfg.all_crew_named());
+    }
+}

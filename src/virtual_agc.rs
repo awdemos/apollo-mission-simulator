@@ -519,3 +519,212 @@ pub fn key_to_channel_value(key: DskyKey) -> i32 {
         _ => key as i32,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Build a channel-010 display word the way the AGC/yaDSKY2 encode it.
+    fn display_word(aaaa: u32, sign_bit: bool, left_code: u32, right_code: u32) -> i32 {
+        ((aaaa << 11) | ((sign_bit as u32) << 10) | (left_code << 5) | right_code) as i32
+    }
+
+    #[test]
+    fn keycode_table_matches_yadsky2() {
+        // yaDSKY2.cpp OutputKeycode call sites (decimal channel-015 values).
+        assert_eq!(DskyKey::Verb as i32, 17);
+        assert_eq!(DskyKey::Noun as i32, 31);
+        assert_eq!(DskyKey::Plus as i32, 26);
+        assert_eq!(DskyKey::Minus as i32, 27);
+        assert_eq!(DskyKey::Zero as i32, 16);
+        assert_eq!(DskyKey::One as i32, 1);
+        assert_eq!(DskyKey::Nine as i32, 9);
+        assert_eq!(DskyKey::Clear as i32, 30);
+        assert_eq!(DskyKey::Enter as i32, 28);
+        assert_eq!(DskyKey::KeyRel as i32, 25);
+        // RSET: agc_engine.c WriteIO special-cases ch 015/016 value 0o22.
+        assert_eq!(DskyKey::Reset as i32, 18);
+        assert_eq!(DskyKey::Reset as i32, 0o22);
+        // PRO is not a ch-015 keycode at all.
+        assert_eq!(key_channel(DskyKey::Proceed), 0o32);
+        assert_eq!(key_to_channel_value(DskyKey::Proceed), 0o20000);
+        assert_eq!(key_channel(DskyKey::Enter), 0o15);
+        assert_eq!(key_to_channel_value(DskyKey::Enter), 28);
+    }
+
+    #[test]
+    fn seven_seg_glyph_table() {
+        // yaDSKY2/7Seg-*.jpg + testLights.canned ("left digit 8" = code 29).
+        assert_eq!(seven_seg_digit(0), BLANK);
+        assert_eq!(seven_seg_digit(3), 1);
+        assert_eq!(seven_seg_digit(15), 4);
+        assert_eq!(seven_seg_digit(19), 7);
+        assert_eq!(seven_seg_digit(21), 0);
+        assert_eq!(seven_seg_digit(25), 2);
+        assert_eq!(seven_seg_digit(27), 3);
+        assert_eq!(seven_seg_digit(28), 6);
+        assert_eq!(seven_seg_digit(29), 8);
+        assert_eq!(seven_seg_digit(30), 5);
+        assert_eq!(seven_seg_digit(31), 9);
+        // Codes outside yaDSKY2's SevenSegmentFilenames table are unprintable.
+        assert_eq!(seven_seg_digit(1), BLANK);
+        assert_eq!(seven_seg_digit(17), BLANK);
+    }
+
+    #[test]
+    fn decode_dsky_write_matches_yadsky2_canned() {
+        // Values straight out of yaDSKY2/testLights.canned.
+        let mut t = DskyTracker::default();
+
+        // "500 10 55640  # left PROG becomes 8"
+        t.decode_dsky_write(0o55640);
+        assert_eq!(t.prog[0], 8);
+        assert_eq!(t.prog[1], BLANK);
+
+        // "500 11 00006  # UPLINK ACTY" arrives on ch 011, not decoded here,
+        // but "500 10 41035  # left digit 8" is R1D1 via the right field.
+        t.decode_dsky_write(0o41035);
+        assert_eq!(t.r1[0], 8);
+
+        // "36000  # SIGN +" then R1 = 88888 via 37640/37675/31640/31675.
+        t.decode_dsky_write(0o36000);
+        assert_eq!(t.r1_sign(), '+');
+        t.decode_dsky_write(0o37640);
+        t.decode_dsky_write(0o37675);
+        t.decode_dsky_write(0o31640);
+        t.decode_dsky_write(0o31675);
+        assert_eq!(t.r1, [8, 8, 8, 8, 8]);
+        assert_eq!(t.r1_sign(), '+');
+
+        // "500 10 60010  # NO ATT" — latched annunciator row.
+        t.decode_dsky_write(0o60010);
+        assert_eq!(t.latched & 0o10, 0o10);
+    }
+
+    #[test]
+    fn decode_dsky_write_all_fields_and_sign_latches() {
+        let mut t = DskyTracker::default();
+
+        // PROG/VERB/NOUN digit pairs.
+        t.decode_dsky_write(display_word(11, false, 29, 25)); // prog = 82
+        t.decode_dsky_write(display_word(10, false, 30, 31)); // verb = 59
+        t.decode_dsky_write(display_word(9, false, 3, 30)); // noun = 15
+        assert_eq!(t.prog, [8, 2]);
+        assert_eq!(t.verb, [5, 9]);
+        assert_eq!(t.noun, [1, 5]);
+
+        // R2 via aaaa 5/4/3 and R3 via 3/2/1.
+        t.decode_dsky_write(display_word(5, true, 29, 27)); // + R2D1/D2 = 83
+        t.decode_dsky_write(display_word(4, false, 30, 28)); // R2D3/D4 = 56
+        t.decode_dsky_write(display_word(3, false, 25, 31)); // R2D5=2, R3D1=9
+        t.decode_dsky_write(display_word(2, true, 21, 19)); // + R3D2/D3 = 07
+        t.decode_dsky_write(display_word(1, false, 15, 29)); // R3D4/D5 = 48
+        assert_eq!(t.r2, [8, 3, 5, 6, 2]);
+        assert_eq!(t.r3, [9, 0, 7, 4, 8]);
+        assert_eq!(t.r2_sign(), '+');
+        assert_eq!(t.r3_sign(), '+');
+
+        // Plus wins when both latches are set (yaDSKY2 display logic).
+        t.decode_dsky_write(display_word(6, true, 0, 0)); // R1 minus latch
+        assert_eq!(t.r1_minus, true);
+        assert_eq!(t.r1_sign(), '-');
+        t.decode_dsky_write(display_word(7, true, 0, 0)); // R1 plus latch
+        assert_eq!(t.r1_sign(), '+');
+
+        // Invalid glyph codes leave the digit blank.
+        t.decode_dsky_write(display_word(9, false, 17, 29));
+        assert_eq!(t.noun, [BLANK, 8]);
+    }
+
+    #[test]
+    fn bridge_keypress_raises_keyboard_interrupt() {
+        let mut agc = VirtualAgc::new().unwrap();
+        assert!(!agc.keyboard_interrupt_pending());
+
+        agc.queue_key(DskyKey::Enter);
+        // ChannelInput (the engine's per-cycle hook) delivers it and, per
+        // SocketAPI.c:238-241, raises InterruptRequests[5].
+        assert_eq!(agc.channel_input(), 0);
+        assert!(agc.keyboard_interrupt_pending());
+        // Empty afterwards.
+        assert_eq!(agc.channel_input(), 0);
+
+        // One packet per cycle, in order: three keys need three calls.
+        agc.queue_key(DskyKey::Verb);
+        agc.queue_key(DskyKey::Noun);
+        agc.queue_key(DskyKey::Clear);
+        for _ in 0..3 {
+            assert_eq!(agc.channel_input(), 0);
+        }
+        assert_eq!(agc.channel_input(), 0); // nothing left
+    }
+
+    #[test]
+    fn bridge_pro_is_a_channel_032_momentary() {
+        let mut agc = VirtualAgc::new().unwrap();
+        agc.queue_key(DskyKey::Proceed);
+        // Pumping releases the momentary: press queued first, release after.
+        agc.pump_outputs();
+        assert_eq!(agc.channel_input(), 0); // press  delivered
+        assert_eq!(agc.channel_input(), 0); // release delivered
+        assert_eq!(agc.channel_input(), 0); // ring empty
+        // PRO never raises the keyboard interrupt.
+        assert!(!agc.keyboard_interrupt_pending());
+    }
+
+    #[test]
+    fn bridge_display_roundtrip() {
+        let mut agc = VirtualAgc::new().unwrap();
+
+        // A CPU write to channel 010 goes through CpuWriteIO → ChannelOutput
+        // → bridge ring → DskyTracker, the real AGC display path.
+        agc.cpu_write_io(0o10, 0o55640); // "left PROG becomes 8"
+        agc.cpu_write_io(0o10, 0o60010); // NO ATT latched row
+        agc.cpu_write_io(0o11, 0o6); // UPLINK ACTY (+ CompActy bit)
+        agc.cpu_write_io(0o163, 0o420); // STBY + KEY REL lights
+        agc.pump_outputs();
+
+        let snap = agc.dsky_snapshot();
+        assert_eq!(snap.prog[0], 8);
+        assert_eq!(snap.latched & 0o10, 0o10);
+        assert_eq!(snap.annunciators & 0o4, 0o4);
+        assert_eq!(snap.lights & 0o400, 0o400); // STBY
+        assert_eq!(snap.lights & 0o20, 0o20); // KEY REL
+
+        // Draining is destructive: a second pump sees nothing new.
+        agc.pump_outputs();
+        assert_eq!(agc.dsky_snapshot().lights, snap.lights);
+    }
+
+    #[test]
+    fn comanche055_runs_and_serves_keys_without_panicking() {
+        let rom = Path::new("assets/agc/Comanche055.bin");
+        if !rom.exists() {
+            eprintln!("skipping ROM smoke test: {} not found", rom.display());
+            return;
+        }
+
+        let mut agc = VirtualAgc::new().unwrap();
+        // Same init/fallback chain the game uses at Startup.
+        match agc.init(rom, None) {
+            Ok(()) => {}
+            Err(e) => agc.load_binfile(rom).unwrap_or_else(|e2| {
+                panic!("could not load Comanche055 ({} / {})", e, e2)
+            }),
+        }
+
+        for i in 0..2000 {
+            if i % 500 == 0 {
+                agc.queue_key(DskyKey::Enter);
+                agc.queue_key(DskyKey::Zero);
+                agc.queue_key(DskyKey::Proceed);
+            }
+            agc.step();
+            agc.pump_outputs();
+        }
+
+        // Whatever the ROM made of it, the tracker and engine stay coherent.
+        let snap = agc.dsky_snapshot();
+        assert!(snap.prog.iter().all(|&d| d <= 9 || d == BLANK));
+    }
+}

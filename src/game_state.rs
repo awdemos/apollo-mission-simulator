@@ -233,6 +233,7 @@ fn spawn_game_world(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mission_config: Res<MissionConfig>,
     mut mission_state: ResMut<crate::mission::MissionState>,
+    mut mission_timeline: ResMut<crate::mission::MissionTimeline>,
     mut fault_manager: ResMut<crate::faults::FaultManager>,
     cache: Res<crate::spacecraft::CmMeshCache>,
     existing_camera: Query<Entity, With<Camera3d>>,
@@ -243,6 +244,10 @@ fn spawn_game_world(
     mission_state.mission_time = 0.0;
     mission_state.is_running = true;
     mission_state.log.clear();
+    // Fresh game: time-driven procedure events (A11 staging marks, A13
+    // MET 55:00 explosion) must be able to fire again even on a restart of
+    // the same mission id, where the mission-change tracking wouldn't.
+    mission_timeline.reset();
 
     fault_manager.load_scripted_faults(&mission_config.mission_id);
     fault_manager.set_difficulty(match mission_config.difficulty {

@@ -82,24 +82,6 @@ impl Default for Difficulty {
     }
 }
 
-impl Difficulty {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Difficulty::Normal => "NORMAL",
-            Difficulty::Hard => "HARD",
-            Difficulty::Realistic => "REALISTIC",
-        }
-    }
-
-    pub fn description(&self) -> &'static str {
-        match self {
-            Difficulty::Normal => "More forgiving faults, full ground control assistance",
-            Difficulty::Hard => "Realistic fault rates, partial ground control",
-            Difficulty::Realistic => "Historical accuracy, comm blackouts, no HUD assistance",
-        }
-    }
-}
-
 /// Houston Radio mode for LLM-enhanced ground control dialogue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HoustonMode {
@@ -111,20 +93,6 @@ pub enum HoustonMode {
 }
 
 impl HoustonMode {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            HoustonMode::Classic => "CLASSIC",
-            HoustonMode::Enhanced => "ENHANCED",
-        }
-    }
-
-    pub fn label(&self) -> &'static str {
-        match self {
-            HoustonMode::Classic => "Classic",
-            HoustonMode::Enhanced => "Enhanced",
-        }
-    }
-
     pub fn enhanced_available() -> bool {
         std::env::var("HOUSTON_LLM_API_KEY").is_ok()
     }
@@ -402,19 +370,6 @@ fn spawn_game_world(
         if is_player {
             entity.insert(crate::crew::PlayerCharacter);
         }
-    }
-}
-
-fn create_rcs_quad(id: &str, enabled: bool) -> crate::systems::RcsQuad {
-    crate::systems::RcsQuad {
-        id: id.to_string(),
-        thrusters: [
-            crate::systems::RcsThruster { thrust_n: 445.0, status: crate::systems::SystemStatus::Nominal, fired_count: 0 },
-            crate::systems::RcsThruster { thrust_n: 445.0, status: crate::systems::SystemStatus::Nominal, fired_count: 0 },
-            crate::systems::RcsThruster { thrust_n: 445.0, status: crate::systems::SystemStatus::Nominal, fired_count: 0 },
-            crate::systems::RcsThruster { thrust_n: 445.0, status: crate::systems::SystemStatus::Nominal, fired_count: 0 },
-        ],
-        enabled,
     }
 }
 

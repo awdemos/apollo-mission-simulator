@@ -50,7 +50,6 @@ impl Default for MissionState {
 
 #[derive(Clone)]
 pub struct MissionPhase {
-    pub id: String,
     pub name: String,
     pub procedures: Vec<Procedure>,
 }
@@ -65,7 +64,6 @@ pub struct Procedure {
 pub fn get_apollo11() -> Vec<MissionPhase> {
     vec![
         MissionPhase {
-            id: "prelaunch".to_string(),
             name: "PRE-LAUNCH".to_string(),
             procedures: vec![
                 Procedure { step: 1, text: "Verify IMU alignment".to_string(), action: "align-imu".to_string() },
@@ -76,7 +74,6 @@ pub fn get_apollo11() -> Vec<MissionPhase> {
             ],
         },
         MissionPhase {
-            id: "launch".to_string(),
             name: "LAUNCH".to_string(),
             procedures: vec![
                 Procedure { step: 1, text: "T-0: Saturn V ignition".to_string(), action: "ignition".to_string() },
@@ -88,7 +85,6 @@ pub fn get_apollo11() -> Vec<MissionPhase> {
             ],
         },
         MissionPhase {
-            id: "tli".to_string(),
             name: "TRANS-LUNAR INJECTION".to_string(),
             procedures: vec![
                 Procedure { step: 1, text: "S-IVB TLI burn initiation".to_string(), action: "tli-start".to_string() },
@@ -98,7 +94,6 @@ pub fn get_apollo11() -> Vec<MissionPhase> {
             ],
         },
         MissionPhase {
-            id: "landing".to_string(),
             name: "LUNAR DESCENT".to_string(),
             procedures: vec![
                 Procedure { step: 1, text: "Powered descent initiation P63".to_string(), action: "pdi".to_string() },
@@ -110,7 +105,6 @@ pub fn get_apollo11() -> Vec<MissionPhase> {
             ],
         },
         MissionPhase {
-            id: "reentry".to_string(),
             name: "RE-ENTRY & RECOVERY".to_string(),
             procedures: vec![
                 Procedure { step: 1, text: "Service module separation".to_string(), action: "sm-sep".to_string() },
@@ -128,21 +122,18 @@ pub fn get_apollo11() -> Vec<MissionPhase> {
 pub fn get_apollo13() -> Vec<MissionPhase> {
     vec![
         MissionPhase {
-            id: "prelaunch".to_string(),
             name: "PRE-LAUNCH".to_string(),
             procedures: vec![
                 Procedure { step: 1, text: "Standard pre-launch checkout".to_string(), action: "prelaunch".to_string() },
             ],
         },
         MissionPhase {
-            id: "launch".to_string(),
             name: "LAUNCH".to_string(),
             procedures: vec![
                 Procedure { step: 1, text: "Normal Saturn V launch".to_string(), action: "launch".to_string() },
             ],
         },
         MissionPhase {
-            id: "crisis".to_string(),
             name: "CRISIS!".to_string(),
             procedures: vec![
                 Procedure { step: 1, text: "Houston, we have a problem!".to_string(), action: "explosion".to_string() },
@@ -153,7 +144,6 @@ pub fn get_apollo13() -> Vec<MissionPhase> {
             ],
         },
         MissionPhase {
-            id: "reentry".to_string(),
             name: "CRITICAL RETURN".to_string(),
             procedures: vec![
                 Procedure { step: 1, text: "Power up CM from frozen".to_string(), action: "power-up".to_string() },

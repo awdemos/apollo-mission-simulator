@@ -13,8 +13,6 @@ impl Plugin for Gn2Plugin {
 pub struct Gn2System {
     pub tanks: Vec<Gn2Tank>,
     pub distribution_pressure_psi: f32,
-    pub regulator_pressure_psi: f32,
-    pub manifold_valves: [bool; 4],
     pub total_consumption_kg: f32,
     pub ground_support_connected: bool,
     pub status: crate::systems::SystemStatus,
@@ -24,12 +22,10 @@ impl Default for Gn2System {
     fn default() -> Self {
         Self {
             tanks: vec![
-                Gn2Tank::new("GN2-1", 15.0, 3000.0),
-                Gn2Tank::new("GN2-2", 15.0, 3000.0),
+                Gn2Tank::new(15.0),
+                Gn2Tank::new(15.0),
             ],
             distribution_pressure_psi: 245.0,
-            regulator_pressure_psi: 245.0,
-            manifold_valves: [false; 4],
             total_consumption_kg: 0.0,
             ground_support_connected: true,
             status: crate::systems::SystemStatus::Off,
@@ -39,32 +35,24 @@ impl Default for Gn2System {
 
 #[derive(Debug, Clone)]
 pub struct Gn2Tank {
-    pub name: String,
     pub capacity_kg: f32,
     pub current_mass_kg: f32,
     pub pressure_psi: f32,
     pub temperature_k: f32,
-    pub max_pressure_psi: f32,
     pub valve_open: bool,
     pub heater_active: bool,
 }
 
 impl Gn2Tank {
-    pub fn new(name: &str, capacity_kg: f32, max_pressure_psi: f32) -> Self {
+    pub fn new(capacity_kg: f32) -> Self {
         Self {
-            name: name.to_string(),
             capacity_kg,
             current_mass_kg: capacity_kg,
             pressure_psi: 245.0,
             temperature_k: 293.0,
-            max_pressure_psi,
             valve_open: false,
             heater_active: false,
         }
-    }
-
-    pub fn pressure_ratio(&self) -> f32 {
-        self.pressure_psi / self.max_pressure_psi
     }
 
     pub fn mass_ratio(&self) -> f32 {
@@ -74,7 +62,6 @@ impl Gn2Tank {
 
 #[derive(Component, Debug, Clone)]
 pub struct PneumaticConsumer {
-    pub name: String,
     pub consumption_rate_kg_s: f32,
     pub min_pressure_psi: f32,
     pub active: bool,
@@ -93,7 +80,7 @@ fn update_gn2_system(
     }
 
     let mut total_consumption = 0.0;
-    for mut consumer in consumers.iter_mut() {
+    for consumer in consumers.iter_mut() {
         if consumer.active && gn2.distribution_pressure_psi >= consumer.min_pressure_psi {
             total_consumption += consumer.consumption_rate_kg_s * dt;
         }
@@ -130,29 +117,3 @@ fn update_gn2_system(
     }
 }
 
-pub fn create_propellant_tank_pressurization(name: &str) -> PneumaticConsumer {
-    PneumaticConsumer {
-        name: name.to_string(),
-        consumption_rate_kg_s: 0.8,
-        min_pressure_psi: 180.0,
-        active: false,
-    }
-}
-
-pub fn create_pneumatic_valve_actuation(name: &str) -> PneumaticConsumer {
-    PneumaticConsumer {
-        name: name.to_string(),
-        consumption_rate_kg_s: 0.05,
-        min_pressure_psi: 150.0,
-        active: false,
-    }
-}
-
-pub fn create_fire_suppression_system(name: &str) -> PneumaticConsumer {
-    PneumaticConsumer {
-        name: name.to_string(),
-        consumption_rate_kg_s: 2.5,
-        min_pressure_psi: 200.0,
-        active: false,
-    }
-}

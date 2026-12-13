@@ -126,12 +126,8 @@ pub enum CrewRole {
 #[derive(Debug, Clone)]
 pub struct CrewHealth {
     pub heart_rate_bpm: f32,
-    pub respiration_rate: f32,
     pub body_temp_c: f32,
-    pub blood_pressure_sys: f32,
-    pub blood_pressure_dia: f32,
     pub co2_exposure_mmhg: f32,
-    pub radiation_exposure_mrem: f32,
     pub dehydration_pct: f32,
     pub fatigue_pct: f32,
     pub status: HealthStatus,
@@ -141,12 +137,8 @@ impl Default for CrewHealth {
     fn default() -> Self {
         Self {
             heart_rate_bpm: 72.0,
-            respiration_rate: 16.0,
             body_temp_c: 37.0,
-            blood_pressure_sys: 120.0,
-            blood_pressure_dia: 80.0,
             co2_exposure_mmhg: 0.0,
-            radiation_exposure_mrem: 0.0,
             dehydration_pct: 0.0,
             fatigue_pct: 0.0,
             status: HealthStatus::Healthy,

@@ -3,10 +3,9 @@ pub mod menu;
 use bevy::prelude::*;
 use bevy_egui::{egui, EguiContexts, EguiSet};
 use crate::mission::{MissionState, format_time, get_apollo11, get_apollo13, MissionActionEvent};
-use crate::agc::AgcState;
 use crate::spacecraft::Spacecraft;
-use crate::communications::{CommunicationsBus, GroundControlState, CommMode, voice_loop_name, ground_station_name, DataRate};
-use crate::planning::{MissionPlan, PlanStatus, validate_launch_plan, validate_flight_path, validate_return_plan};
+use crate::communications::{CommunicationsBus, GroundControlState, voice_loop_name, ground_station_name};
+use crate::planning::{MissionPlan, validate_launch_plan, validate_flight_path, validate_return_plan};
 use crate::npc::{NpcDialogueEvent, NpcCharacter, DialogueUrgency, PlayerRadioMessage};
 
 pub struct UiPlugin;
@@ -22,7 +21,8 @@ impl Plugin for UiPlugin {
             .add_systems(Update, planning_panel.run_if(in_state(crate::game_state::AppState::InGame)).after(EguiSet::InitContexts))
             .add_systems(Update, log_panel.run_if(in_state(crate::game_state::AppState::InGame)).after(EguiSet::InitContexts))
             .add_systems(Update, collect_radio_messages.run_if(in_state(crate::game_state::AppState::InGame)))
-            .add_systems(Update, camera_mode_keyboard.run_if(in_state(crate::game_state::AppState::InGame)));
+            .add_systems(Update, camera_mode_keyboard.run_if(in_state(crate::game_state::AppState::InGame)))
+            .add_systems(Update, time_scale_keyboard.run_if(in_state(crate::game_state::AppState::InGame)).after(EguiSet::InitContexts));
     }
 }
 
@@ -33,7 +33,6 @@ pub struct UiState {
     pub show_radio: bool,
     pub show_planning: bool,
     pub show_log: bool,
-    pub selected_mission: String,
     pub radio_input: String,
 }
 
@@ -200,11 +199,17 @@ fn telemetry_panel(
                 });
                 ui.horizontal(|ui| {
                     ui.label("Velocity:");
-                    ui.label(format!("{:.1} m/s", spacecraft.velocity.length()));
+                    ui.label(format!(
+                        "{:.2} km/s",
+                        spacecraft.velocity.length() * crate::world::GAME_UNIT_VELOCITY_TO_KMS
+                    ));
                 });
                 ui.horizontal(|ui| {
                     ui.label("Altitude:");
-                    ui.label(format!("{:.1} km", spacecraft.altitude));
+                    ui.label(format!(
+                        "{:.0} km",
+                        spacecraft.altitude * crate::world::GAME_UNIT_TO_KM
+                    ));
                 });
             }
         });
@@ -213,9 +218,46 @@ fn telemetry_panel(
 fn camera_mode_keyboard(
     keyboard: Res<ButtonInput<KeyCode>>,
     mut camera_mode: ResMut<crate::CameraMode>,
+    mut egui_contexts: EguiContexts,
 ) {
+    // Tab must not switch camera modes while typing in an egui field
+    // (Tab moves egui focus between widgets).
+    if egui_contexts.ctx_mut().wants_keyboard_input() {
+        return;
+    }
     if keyboard.just_pressed(KeyCode::Tab) {
         *camera_mode = camera_mode.next();
+    }
+}
+
+/// Time-scale presets on the number row, nudge on [ / ] — the menu bar
+/// buttons took two mouse trips to go from 1x to 100x; these do it instantly.
+/// Ignored while an egui text field has focus so typing digits/messages
+/// never warps time.
+fn time_scale_keyboard(
+    keyboard: Res<ButtonInput<KeyCode>>,
+    mut egui_contexts: EguiContexts,
+    mut time_scale: ResMut<crate::TimeScale>,
+) {
+    if egui_contexts.ctx_mut().wants_keyboard_input() {
+        return;
+    }
+    if keyboard.just_pressed(KeyCode::BracketLeft) {
+        time_scale.decrease();
+    }
+    if keyboard.just_pressed(KeyCode::BracketRight) {
+        time_scale.increase();
+    }
+    for (key, preset) in [
+        (KeyCode::Digit1, 1.0),
+        (KeyCode::Digit2, 2.0),
+        (KeyCode::Digit3, 5.0),
+        (KeyCode::Digit4, 10.0),
+        (KeyCode::Digit5, 100.0),
+    ] {
+        if keyboard.just_pressed(key) {
+            time_scale.multiplier = preset;
+        }
     }
 }
 

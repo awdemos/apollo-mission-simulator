@@ -16,26 +16,21 @@ impl Plugin for LvdcPlugin {
 #[derive(Resource, Debug, Clone)]
 pub struct LvdcState {
     pub computers: [LvdcComputer; 3],
-    pub active_computer: usize,
     pub mission_time: f64,
     pub guidance_mode: GuidanceMode,
     pub staging_commands: Vec<StagingCommand>,
     pub current_stage: u32,
-    pub attitude: Quat,
     pub angular_velocity: Vec3,
-    pub target_inclination: f32,
-    pub target_altitude: f32,
 }
 
 impl Default for LvdcState {
     fn default() -> Self {
         Self {
             computers: [
-                LvdcComputer::new("LVDC-A"),
-                LvdcComputer::new("LVDC-B"),
-                LvdcComputer::new("LVDC-C"),
+                LvdcComputer::new(),
+                LvdcComputer::new(),
+                LvdcComputer::new(),
             ],
-            active_computer: 0,
             mission_time: 0.0,
             guidance_mode: GuidanceMode::PreLaunch,
             staging_commands: vec![
@@ -46,35 +41,29 @@ impl Default for LvdcState {
                 StagingCommand::new(680.0, 3, StagingAction::Cutoff),
             ],
             current_stage: 0,
-            attitude: Quat::IDENTITY,
             angular_velocity: Vec3::ZERO,
-            target_inclination: 32.5f32.to_radians(),
-            target_altitude: 185.0,
         }
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct LvdcComputer {
-    pub name: String,
     pub status: ComputerStatus,
-    pub memory_words: [u16; 5120],
-    pub cycle_time_us: u32,
     pub last_vote: bool,
 }
 
 impl LvdcComputer {
-    pub fn new(name: &str) -> Self {
+pub fn new() -> Self {
         Self {
-            name: name.to_string(),
             status: ComputerStatus::Standby,
-            memory_words: [0u16; 5120],
-            cycle_time_us: 715,
             last_vote: true,
         }
     }
 }
 
+/// Catalog: Voting is never entered - the redundancy-voting
+/// transition is not simulated; the stub compares last votes only.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ComputerStatus {
     Standby,
@@ -83,6 +72,9 @@ pub enum ComputerStatus {
     Voting,
 }
 
+/// Catalog: Coast is never entered - the coast phase is covered
+/// by LaunchStage::Coast and is not a separate guidance mode today.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GuidanceMode {
     PreLaunch,
@@ -160,7 +152,7 @@ fn update_lvdc_guidance(
         false
     };
 
-    if let Ok((mut spacecraft, mut launch)) = spacecraft_query.get_single_mut() {
+    if let Ok((_spacecraft, launch)) = spacecraft_query.get_single_mut() {
         match launch.state {
             crate::spacecraft::LaunchState::OnPad => {
             }
@@ -202,7 +194,6 @@ fn execute_staging_sequence(
         let mut new_stage = current_stage;
         let mut new_guidance_mode = lvdc.guidance_mode;
         let rocket_pos = transform.translation();
-        let rocket_vel = Vec3::ZERO;
         
         for cmd in &mut lvdc.staging_commands {
             if cmd.readiness == StagingReadiness::Ready && current_stage < cmd.stage {
@@ -215,15 +206,9 @@ fn execute_staging_sequence(
                             2 => crate::spacecraft::LaunchStage::SIVB_Burn1,
                             _ => launch.stage,
                         };
-                        let stage_id = match cmd.stage {
-                            1 => crate::staging_animation::StageIdentifier::SIC,
-                            2 => crate::staging_animation::StageIdentifier::SII,
-                            _ => crate::staging_animation::StageIdentifier::SIVB,
-                        };
+                        let rocket_pos = transform.translation();
                         separate_events.send(crate::staging_animation::StageSeparateEvent {
-                            stage: stage_id,
                             separation_point: rocket_pos,
-                            rocket_velocity: rocket_vel,
                         });
                         info!("STAGING: Stage {} cutoff and separation executed", cmd.stage);
                     }

@@ -1,4 +1,3 @@
-use bevy::prelude::*;
 use super::*;
 
 pub struct CsmSystemsPlugin;
@@ -62,54 +61,7 @@ impl Default for GuidanceNavigationControl {
     }
 }
 
-fn setup_csm_systems(mut commands: Commands) {
-    commands.spawn((
-        CommandServiceModule {
-            serial_number: "CSM-107".to_string(),
-            mass_kg: 28801.0,
-            electrical: ElectricalSystem::default(),
-            sps: PropulsionSystem {
-                engine: Engine {
-                    name: "AJ10-137".to_string(),
-                    thrust_sl_newtons: 0.0,
-                    thrust_vac_newtons: 91000.0,
-                    chamber_pressure_psi: 100.0,
-                    mixture_ratio: 1.6,
-                    status: SystemStatus::Nominal,
-                },
-                fuel_tanks: vec![
-                    PropellantTank::new("SPS Ox", 18413.0, 29300.0),
-                ],
-                thrust_newtons: 0.0,
-                isp_seconds: 314.0,
-            },
-            rcs: RcsSystem {
-                quads: vec![
-                    create_rcs_quad("A", true),
-                    create_rcs_quad("B", true),
-                    create_rcs_quad("C", true),
-                    create_rcs_quad("D", true),
-                ],
-                propellant_kg: 118.0,
-                pressure_psi: 270.0,
-            },
-            environmental_control: EnvironmentalControlSystem::default(),
-            thermal: ThermalControlSystem::default(),
-            gnc: GuidanceNavigationControl::default(),
-            abort_mode_active: false,
-            dse_powered: true,
-            interior_lights_on: true,
-            flood_lights_on: false,
-            panel_lights_on: true,
-            uv_lights_on: false,
-            event_timer_powered: true,
-            tape_recorder_active: false,
-        },
-        Name::new("CSM-107 Systems"),
-    ));
-}
-
-fn create_rcs_quad(id: &str, enabled: bool) -> RcsQuad {
+pub fn create_rcs_quad(id: &str, enabled: bool) -> RcsQuad {
     RcsQuad {
         id: id.to_string(),
         thrusters: [

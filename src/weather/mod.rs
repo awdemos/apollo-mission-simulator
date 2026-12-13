@@ -18,20 +18,16 @@ impl Plugin for WeatherPlugin {
 #[derive(Resource, Debug, Clone)]
 pub struct WeatherState {
     pub cloud_cover: f32,
-    pub temperature_f: f32,
     pub wind_speed_knots: f32,
     pub wind_direction_deg: f32,
-    pub visibility_miles: f32,
 }
 
 impl WeatherState {
     pub fn apollo_11() -> Self {
         Self {
             cloud_cover: 0.15,
-            temperature_f: 85.0,
             wind_speed_knots: 12.0,
             wind_direction_deg: 135.0,
-            visibility_miles: 7.0,
         }
     }
 

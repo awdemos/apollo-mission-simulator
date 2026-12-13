@@ -6,7 +6,6 @@ impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
         app.add_event::<DamageEvent>()
             .add_event::<ExplosionEvent>()
-            .add_event::<EmergencyAbortEvent>()
             .init_resource::<DamageControlState>()
             .add_systems(Update, apply_damage.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, check_explosions.run_if(in_state(crate::game_state::AppState::InGame)))
@@ -15,9 +14,7 @@ impl Plugin for DamagePlugin {
             .add_systems(Update, update_explosion_particles.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, apply_fault_damage.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, process_damage_control.run_if(in_state(crate::game_state::AppState::InGame)))
-            .add_systems(Update, handle_emergency_abort.run_if(in_state(crate::game_state::AppState::InGame)))
-            .add_systems(Update, update_fire_suppression.run_if(in_state(crate::game_state::AppState::InGame)))
-            .add_systems(Update, monitor_structural_integrity.run_if(in_state(crate::game_state::AppState::InGame)));
+            .add_systems(Update, update_fire_suppression.run_if(in_state(crate::game_state::AppState::InGame)));
     }
 }
 
@@ -41,10 +38,6 @@ impl StructuralIntegrity {
         }
     }
     
-    pub fn integrity_pct(&self) -> f32 {
-        self.current_integrity / self.max_integrity
-    }
-    
     pub fn apply_damage(&mut self, amount: f32) {
         if self.is_destroyed {
             return;
@@ -61,16 +54,11 @@ pub struct DamageEvent {
     pub target_entity: Entity,
     pub damage_amount: f32,
     pub damage_type: DamageType,
-    pub source: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DamageType {
-    Explosive,
-    Thermal,
     Structural,
-    Impact,
-    Overpressure,
 }
 
 #[derive(Event, Debug, Clone)]
@@ -78,21 +66,12 @@ pub struct ExplosionEvent {
     pub position: Vec3,
     pub radius: f32,
     pub intensity: f32,
-    pub source: String,
-}
-
-#[derive(Component)]
-pub struct ExplosionEffect {
-    pub timer: Timer,
-    pub max_radius: f32,
-    pub intensity: f32,
 }
 
 #[derive(Component)]
 pub struct ExplosionParticle {
     pub velocity: Vec3,
     pub lifetime: Timer,
-    pub initial_size: f32,
 }
 
 #[derive(Component)]
@@ -100,7 +79,6 @@ pub struct Debris {
     pub velocity: Vec3,
     pub angular_velocity: Vec3,
     pub lifetime: Timer,
-    pub mass: f32,
 }
 
 fn apply_damage(
@@ -110,11 +88,7 @@ fn apply_damage(
     for event in damage_events.read() {
         if let Ok(mut integrity) = integrity_query.get_mut(event.target_entity) {
             let multiplier = match event.damage_type {
-                DamageType::Explosive => 2.0,
-                DamageType::Thermal => 1.5,
                 DamageType::Structural => 1.0,
-                DamageType::Impact => 1.2,
-                DamageType::Overpressure => 1.8,
             };
             integrity.apply_damage(event.damage_amount * multiplier);
         }
@@ -136,7 +110,6 @@ fn check_explosions(
                 position: pos,
                 radius,
                 intensity,
-                source: integrity.component_name.clone(),
             });
             
             integrity.explosion_threshold = 0.0;
@@ -171,11 +144,6 @@ fn spawn_explosion_visuals(
                     .with_scale(Vec3::splat(1.0)),
                 ..default()
             },
-            ExplosionEffect {
-                timer: Timer::from_seconds(3.0, TimerMode::Once),
-                max_radius: event.radius,
-                intensity: event.intensity,
-            },
         ));
         
         let particle_count = (event.intensity * 2.0) as i32;
@@ -205,7 +173,6 @@ fn spawn_explosion_visuals(
                 ExplosionParticle {
                     velocity,
                     lifetime: Timer::from_seconds(2.0 + rand::random::<f32>() * 2.0, TimerMode::Once),
-                    initial_size: size,
                 },
             ));
         }
@@ -244,7 +211,6 @@ fn spawn_explosion_visuals(
                     velocity,
                     angular_velocity: angular,
                     lifetime: Timer::from_seconds(10.0 + rand::random::<f32>() * 20.0, TimerMode::Once),
-                    mass: size * 10.0,
                 },
             ));
         }
@@ -353,7 +319,6 @@ fn apply_fault_damage(
                 target_entity: target,
                 damage_amount: damage,
                 damage_type: DamageType::Structural,
-                source: format!("Fault: {:?}", event.fault_id),
             });
         }
     }
@@ -375,9 +340,6 @@ fn find_random_component(query: &Query<(Entity, &StructuralIntegrity)>) -> Optio
 #[derive(Resource, Default, Debug)]
 pub struct DamageControlState {
     pub active_repairs: Vec<ActiveRepair>,
-    pub fire_suppression_active: bool,
-    pub abort_mode: AbortMode,
-    pub last_alert_time: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -388,39 +350,17 @@ pub struct ActiveRepair {
     pub duration: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum AbortMode {
-    #[default]
-    None,
-    PadAbort,
-    Mode1,
-    Mode2,
-    Mode3,
-}
-
-#[derive(Event, Debug, Clone)]
-pub struct EmergencyAbortEvent {
-    pub abort_mode: AbortMode,
-    pub reason: String,
-}
-
 #[derive(Component, Debug, Clone)]
 pub struct DamageControlSystem {
     pub repair_teams: u32,
-    pub max_concurrent_repairs: u32,
     pub repair_efficiency: f32,
-    pub fire_suppression_charges: u32,
-    pub emergency_separation_ready: bool,
 }
 
 impl Default for DamageControlSystem {
     fn default() -> Self {
         Self {
             repair_teams: 3,
-            max_concurrent_repairs: 2,
             repair_efficiency: 1.0,
-            fire_suppression_charges: 5,
-            emergency_separation_ready: true,
         }
     }
 }
@@ -428,7 +368,6 @@ impl Default for DamageControlSystem {
 #[derive(Component)]
 pub struct FireSuppressionSystem {
     pub suppressant_remaining_kg: f32,
-    pub suppression_radius: f32,
     pub active: bool,
     pub cooldown_timer: Timer,
 }
@@ -437,30 +376,8 @@ impl Default for FireSuppressionSystem {
     fn default() -> Self {
         Self {
             suppressant_remaining_kg: 100.0,
-            suppression_radius: 5.0,
             active: false,
             cooldown_timer: Timer::from_seconds(30.0, TimerMode::Once),
-        }
-    }
-}
-
-#[derive(Component)]
-pub struct EmergencyEscapeSystem {
-    pub launch_escape_motor_ready: bool,
-    pub tower_jettison_ready: bool,
-    pub cm_sm_separation_ready: bool,
-    pub drogue_chutes_ready: bool,
-    pub main_chutes_ready: bool,
-}
-
-impl Default for EmergencyEscapeSystem {
-    fn default() -> Self {
-        Self {
-            launch_escape_motor_ready: true,
-            tower_jettison_ready: true,
-            cm_sm_separation_ready: true,
-            drogue_chutes_ready: true,
-            main_chutes_ready: true,
         }
     }
 }
@@ -491,57 +408,6 @@ fn process_damage_control(
     });
 }
 
-fn handle_emergency_abort(
-    mut abort_events: EventReader<EmergencyAbortEvent>,
-    mut commands: Commands,
-    mut integrity_query: Query<(Entity, &StructuralIntegrity, &Transform)>,
-    escape_query: Query<(Entity, &EmergencyEscapeSystem)>,
-) {
-    for event in abort_events.read() {
-        match event.abort_mode {
-            AbortMode::PadAbort => {
-                for (entity, _, transform) in integrity_query.iter_mut() {
-                    if let Ok((_, escape)) = escape_query.get(entity) {
-                        if escape.launch_escape_motor_ready {
-                            commands.spawn((
-                                SpatialBundle {
-                                    transform: transform.clone(),
-                                    ..default()
-                                },
-                                ExplosionEffect {
-                                    timer: Timer::from_seconds(5.0, TimerMode::Once),
-                                    max_radius: 10.0,
-                                    intensity: 1000.0,
-                                },
-                            ));
-                        }
-                    }
-                }
-            }
-            AbortMode::Mode1 => {
-                for (entity, _, transform) in integrity_query.iter_mut() {
-                    if let Ok((_, escape)) = escape_query.get(entity) {
-                        if escape.cm_sm_separation_ready {
-                            commands.spawn((
-                                SpatialBundle {
-                                    transform: transform.clone(),
-                                    ..default()
-                                },
-                                ExplosionEffect {
-                                    timer: Timer::from_seconds(3.0, TimerMode::Once),
-                                    max_radius: 5.0,
-                                    intensity: 500.0,
-                                },
-                            ));
-                        }
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
 fn update_fire_suppression(
     time: Res<Time>,
     mut suppression_query: Query<&mut FireSuppressionSystem>,
@@ -564,27 +430,6 @@ fn update_fire_suppression(
             if suppression.suppressant_remaining_kg <= 0.0 {
                 suppression.active = false;
             }
-        }
-    }
-}
-
-fn monitor_structural_integrity(
-    time: Res<Time>,
-    mut damage_control: ResMut<DamageControlState>,
-    integrity_query: Query<(Entity, &StructuralIntegrity)>,
-    mut abort_events: EventWriter<EmergencyAbortEvent>,
-) {
-    let total_integrity: f32 = integrity_query.iter().map(|(_, i)| i.integrity_pct()).sum();
-    let count = integrity_query.iter().count() as f32;
-    let avg_integrity = if count > 0.0 { total_integrity / count } else { 1.0 };
-    
-    if avg_integrity < 0.3 && damage_control.abort_mode == AbortMode::None {
-        if time.elapsed_seconds() - damage_control.last_alert_time > 5.0 {
-            damage_control.last_alert_time = time.elapsed_seconds();
-            abort_events.send(EmergencyAbortEvent {
-                abort_mode: AbortMode::Mode2,
-                reason: "Critical structural damage detected".to_string(),
-            });
         }
     }
 }

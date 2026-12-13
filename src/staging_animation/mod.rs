@@ -7,7 +7,6 @@ impl Plugin for StagingAnimationPlugin {
         app.add_event::<StageSeparateEvent>()
             .add_event::<EngineIgnitionEvent>()
             .add_systems(PostStartup, tag_saturn_v_stages)
-            .add_systems(Update, animate_stage_separation.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, spawn_ignition_effect.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, update_engine_plume.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, spawn_separation_particles.run_if(in_state(crate::game_state::AppState::InGame)))
@@ -33,15 +32,15 @@ fn tag_saturn_v_stages(
                         StageIdentifier::SIC
                     } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + 0.5 {
                         StageIdentifier::SII
-                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVb_HEIGHT + 0.5 {
+                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVB_HEIGHT + 0.5 {
                         StageIdentifier::SIVB
-                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVb_HEIGHT + crate::config::IU_HEIGHT + 0.5 {
+                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVB_HEIGHT + crate::config::IU_HEIGHT + 0.5 {
                         StageIdentifier::IU
-                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVb_HEIGHT + crate::config::IU_HEIGHT + crate::config::SLA_HEIGHT + 0.5 {
+                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVB_HEIGHT + crate::config::IU_HEIGHT + crate::config::SLA_HEIGHT + 0.5 {
                         StageIdentifier::SLA
-                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVb_HEIGHT + crate::config::IU_HEIGHT + crate::config::SLA_HEIGHT + crate::config::SM_HEIGHT + 0.5 {
+                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVB_HEIGHT + crate::config::IU_HEIGHT + crate::config::SLA_HEIGHT + crate::config::SM_HEIGHT + 0.5 {
                         StageIdentifier::SM
-                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVb_HEIGHT + crate::config::IU_HEIGHT + crate::config::SLA_HEIGHT + crate::config::SM_HEIGHT + crate::config::CSM_HEIGHT + 0.5 {
+                    } else if local_y < crate::config::S_IC_HEIGHT + crate::config::S_II_HEIGHT + crate::config::S_IVB_HEIGHT + crate::config::IU_HEIGHT + crate::config::SLA_HEIGHT + crate::config::SM_HEIGHT + crate::config::CSM_HEIGHT + 0.5 {
                         StageIdentifier::CM
                     } else {
                         StageIdentifier::LES
@@ -66,19 +65,9 @@ pub enum StageIdentifier {
     LES,
 }
 
-#[derive(Component)]
-pub struct SeparatingStage {
-    pub stage: StageIdentifier,
-    pub separation_velocity: Vec3,
-    pub separation_progress: f32,
-    pub rotation_drift: Vec3,
-}
-
 #[derive(Event, Debug, Clone)]
 pub struct StageSeparateEvent {
-    pub stage: StageIdentifier,
     pub separation_point: Vec3,
-    pub rocket_velocity: Vec3,
 }
 
 #[derive(Event, Debug, Clone)]
@@ -92,7 +81,6 @@ pub struct EngineIgnitionEvent {
 pub struct EnginePlume {
     pub timer: Timer,
     pub max_scale: f32,
-    pub intensity: f32,
 }
 
 #[derive(Component)]
@@ -107,32 +95,6 @@ pub struct SeparationDebris {
     pub velocity: Vec3,
     pub angular_velocity: Vec3,
     pub lifetime: Timer,
-}
-
-fn animate_stage_separation(
-    time: Res<Time>,
-    mut commands: Commands,
-    mut query: Query<(Entity, &mut SeparatingStage, &mut Transform)>,
-) {
-    let dt = time.delta_seconds();
-    for (entity, mut separation, mut transform) in query.iter_mut() {
-        separation.separation_progress += dt * 0.5;
-        
-        transform.translation += separation.separation_velocity * dt;
-        transform.rotation *= Quat::from_euler(
-            EulerRot::XYZ,
-            separation.rotation_drift.x * dt,
-            separation.rotation_drift.y * dt,
-            separation.rotation_drift.z * dt,
-        );
-        
-        let scale = 1.0 - separation.separation_progress * 0.3;
-        transform.scale = Vec3::splat(scale.max(0.1));
-        
-        if separation.separation_progress >= 3.0 {
-            commands.entity(entity).despawn_recursive();
-        }
-    }
 }
 
 fn spawn_ignition_effect(
@@ -180,7 +142,6 @@ fn spawn_ignition_effect(
                 EnginePlume {
                     timer: Timer::from_seconds(5.0, TimerMode::Once),
                     max_scale: 3.0,
-                    intensity: 1.0,
                 },
             ));
         }

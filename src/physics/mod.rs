@@ -6,8 +6,6 @@ pub struct PhysicsPlugin;
 impl Plugin for PhysicsPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(OrbitalParameters::default())
-            .add_systems(Update, update_orbital_mechanics.run_if(in_state(crate::game_state::AppState::InGame)))
-            .add_systems(Update, apply_gravity.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, player_launch_input.run_if(in_state(crate::game_state::AppState::InGame)))
             .add_systems(Update, update_rocket_physics.run_if(in_state(crate::game_state::AppState::InGame)));
     }
@@ -16,10 +14,8 @@ impl Plugin for PhysicsPlugin {
 #[derive(Resource)]
 pub struct OrbitalParameters {
     pub earth_mass: f64,
-    pub moon_mass: f64,
     pub gravitational_constant: f64,
     pub earth_radius: f64,
-    pub moon_distance: f64,
 }
 
 impl Default for OrbitalParameters {
@@ -28,66 +24,10 @@ impl Default for OrbitalParameters {
         // G*M = g * r² = 0.04 * 100 = 4.0 (in game units)
         Self {
             earth_mass: 400.0,
-            moon_mass: 4.92,
             gravitational_constant: 0.01,
             earth_radius: 10.0,
-            moon_distance: 603.4,
         }
     }
-}
-
-#[derive(Component)]
-pub struct OrbitalBody {
-    pub mass: f64,
-    pub velocity: Vec3,
-    pub position: Vec3,
-}
-
-fn update_orbital_mechanics(
-    time: Res<Time>,
-    time_scale: Res<crate::TimeScale>,
-    mut query: Query<(&mut Transform, &mut OrbitalBody)>,
-) {
-    let dt = time.delta_seconds() * time_scale.multiplier;
-    for (mut transform, mut body) in query.iter_mut() {
-        let velocity = body.velocity;
-        body.position += velocity * dt;
-        transform.translation = body.position;
-    }
-}
-
-fn apply_gravity(
-    params: Res<OrbitalParameters>,
-    mut query: Query<(&mut OrbitalBody, &Transform)>,
-) {
-    let earth_pos = Vec3::ZERO;
-    
-    for (mut body, transform) in query.iter_mut() {
-        let to_earth = earth_pos - transform.translation;
-        let distance = to_earth.length().max(1.0);
-        
-        let g = (params.gravitational_constant * params.earth_mass) as f32;
-        let force_magnitude = g / (distance * distance);
-        let force = to_earth.normalize() * force_magnitude;
-        
-        body.velocity += force * 0.016;
-    }
-}
-
-pub fn calculate_orbital_velocity(
-    params: &OrbitalParameters,
-    altitude_km: f64,
-) -> f64 {
-    let r = (params.earth_radius + altitude_km) * 1000.0;
-    ((params.gravitational_constant * params.earth_mass) / r).sqrt()
-}
-
-pub fn calculate_escape_velocity(
-    params: &OrbitalParameters,
-    altitude_km: f64,
-) -> f64 {
-    let r = (params.earth_radius + altitude_km) * 1000.0;
-    (2.0 * params.gravitational_constant * params.earth_mass / r).sqrt()
 }
 
 fn player_launch_input(
@@ -107,10 +47,18 @@ fn update_rocket_physics(
     time_scale: Res<crate::TimeScale>,
     mut query: Query<(&mut Transform, &mut Spacecraft, &mut LaunchController)>,
     params: Res<OrbitalParameters>,
-    mission_state: Res<crate::mission::MissionState>,
+    _mission_state: Res<crate::mission::MissionState>,
 ) {
     let dt = (time.delta_seconds() * time_scale.multiplier) as f64;
-    for (mut transform, mut spacecraft, mut controller) in query.iter_mut() {
+    for (transform, mut spacecraft, mut controller) in query.iter_mut() {
+        let pos = transform.translation;
+        let up = pos.normalize();
+        // Altitude is maintained for every vessel, not just the Saturn V:
+        // gating it meant any other vessel's telemetry readout froze at its
+        // last value (e.g. after staging).
+        let altitude = pos.length() as f64 - params.earth_radius - spacecraft.height_offset as f64;
+        spacecraft.altitude = altitude.max(0.0) as f32;
+
         if spacecraft.vessel_type != crate::spacecraft::VesselType::SaturnV {
             continue;
         }
@@ -121,10 +69,6 @@ fn update_rocket_physics(
             }
         }
         let t = controller.mission_time as f64;
-        let pos = transform.translation;
-        let up = pos.normalize();
-        let altitude = pos.length() as f64 - params.earth_radius - spacecraft.height_offset as f64;
-        spacecraft.altitude = altitude.max(0.0) as f32;
         let surface_g = 0.04f32;
         let g = surface_g * (params.earth_radius as f32 / pos.length()).powi(2);
         match controller.state {

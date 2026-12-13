@@ -117,26 +117,3 @@ fn update_gn2_system(
     }
 }
 
-pub fn create_propellant_tank_pressurization() -> PneumaticConsumer {
-    PneumaticConsumer {
-        consumption_rate_kg_s: 0.8,
-        min_pressure_psi: 180.0,
-        active: false,
-    }
-}
-
-pub fn create_pneumatic_valve_actuation() -> PneumaticConsumer {
-    PneumaticConsumer {
-        consumption_rate_kg_s: 0.05,
-        min_pressure_psi: 150.0,
-        active: false,
-    }
-}
-
-pub fn create_fire_suppression_system() -> PneumaticConsumer {
-    PneumaticConsumer {
-        consumption_rate_kg_s: 2.5,
-        min_pressure_psi: 200.0,
-        active: false,
-    }
-}

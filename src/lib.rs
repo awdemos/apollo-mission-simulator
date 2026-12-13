@@ -28,6 +28,7 @@ mod effects;
 mod cm_equipment;
 
 use bevy::prelude::*;
+use bevy_egui::EguiContexts;
 use bevy::window::{Cursor, WindowResolution};
 
 pub fn run() {
@@ -187,6 +188,7 @@ pub fn update_orbit_camera(
     camera_mode: Res<CameraMode>,
     keyboard: Res<ButtonInput<KeyCode>>,
     mouse_button: Res<ButtonInput<MouseButton>>,
+    mut egui_contexts: EguiContexts,
     mut mouse_motion: EventReader<bevy::input::mouse::MouseMotion>,
     mut mouse_wheel: EventReader<bevy::input::mouse::MouseWheel>,
     mut query: Query<(&mut Transform, &mut OrbitCamera, Option<&mut bevy::render::camera::Exposure>, Option<&mut Projection>), With<Camera3d>>,
@@ -241,17 +243,51 @@ pub fn update_orbit_camera(
         let forward = transform.forward();
         let right = transform.right();
         
-        if keyboard.pressed(KeyCode::KeyW) {
-            orbit.target += forward * move_speed * dt;
-        }
-        if keyboard.pressed(KeyCode::KeyS) {
-            orbit.target -= forward * move_speed * dt;
-        }
-        if keyboard.pressed(KeyCode::KeyA) {
-            orbit.target -= right * move_speed * dt;
-        }
-        if keyboard.pressed(KeyCode::KeyD) {
-            orbit.target += right * move_speed * dt;
+        // Don't steer the camera while the user is typing into an egui field
+        // (e.g. the radio TX box) — those keys belong to the text there.
+        if !egui_contexts.ctx_mut().wants_keyboard_input() {
+            if keyboard.pressed(KeyCode::KeyW) {
+                orbit.target += forward * move_speed * dt;
+            }
+            if keyboard.pressed(KeyCode::KeyS) {
+                orbit.target -= forward * move_speed * dt;
+            }
+            if keyboard.pressed(KeyCode::KeyA) {
+                orbit.target -= right * move_speed * dt;
+            }
+            if keyboard.pressed(KeyCode::KeyD) {
+                orbit.target += right * move_speed * dt;
+            }
+
+            // Keyboard camera orbit/zoom for mouse-free play: arrows orbit,
+            // +/- (or numpad) zoom. Rates are per-second, so behaviour is
+            // identical at any refresh rate.
+            const KB_ORBIT_RATE: f32 = 1.2; // rad/s
+            let mut kb_zoom = 0.0;
+            if keyboard.pressed(KeyCode::ArrowLeft) {
+                orbit.theta -= KB_ORBIT_RATE * dt;
+            }
+            if keyboard.pressed(KeyCode::ArrowRight) {
+                orbit.theta += KB_ORBIT_RATE * dt;
+            }
+            if keyboard.pressed(KeyCode::ArrowUp) {
+                orbit.phi -= KB_ORBIT_RATE * dt;
+            }
+            if keyboard.pressed(KeyCode::ArrowDown) {
+                orbit.phi += KB_ORBIT_RATE * dt;
+            }
+            if keyboard.pressed(KeyCode::Equal) || keyboard.pressed(KeyCode::NumpadAdd) {
+                kb_zoom -= 1.0;
+            }
+            if keyboard.pressed(KeyCode::Minus) || keyboard.pressed(KeyCode::NumpadSubtract) {
+                kb_zoom += 1.0;
+            }
+            if kb_zoom != 0.0 {
+                // Zoom rate scales with distance so close-ups and the
+                // whole-vehicle view feel comparable.
+                let zoom_rate = (orbit.radius * 0.5).max(2.0);
+                orbit.radius -= kb_zoom * zoom_rate * dt;
+            }
         }
         
         match *camera_mode {
@@ -286,6 +322,7 @@ pub fn update_interior_camera(
     time: Res<Time>,
     keyboard: Res<ButtonInput<KeyCode>>,
     mouse_button: Res<ButtonInput<MouseButton>>,
+    mut egui_contexts: EguiContexts,
     mut mouse_motion: EventReader<bevy::input::mouse::MouseMotion>,
     mut query: Query<(&mut Transform, &mut InteriorCamera, Option<&mut bevy::render::camera::Exposure>, Option<&mut Projection>), With<Camera3d>>,
     spacecraft_query: Query<&Transform, (With<crate::spacecraft::PlayerVehicle>, Without<Camera3d>)>,
@@ -361,23 +398,27 @@ pub fn update_interior_camera(
             let actual_forward = actual_right.cross(rocket_up).normalize();
             
             let dt = time.delta_seconds();
-            if keyboard.pressed(KeyCode::KeyW) {
-                interior.position_offset += actual_forward * move_speed * dt;
-            }
-            if keyboard.pressed(KeyCode::KeyS) {
-                interior.position_offset -= actual_forward * move_speed * dt;
-            }
-            if keyboard.pressed(KeyCode::KeyA) {
-                interior.position_offset -= actual_right * move_speed * dt;
-            }
-            if keyboard.pressed(KeyCode::KeyD) {
-                interior.position_offset += actual_right * move_speed * dt;
-            }
-            if keyboard.pressed(KeyCode::KeyE) || keyboard.pressed(KeyCode::Space) {
-                interior.position_offset += rocket_up * move_speed * dt;
-            }
-            if keyboard.pressed(KeyCode::KeyQ) || keyboard.pressed(KeyCode::ShiftLeft) {
-                interior.position_offset -= rocket_up * move_speed * dt;
+            // Same egui-focus guard as the orbit camera: typing in the radio
+            // TX box must not walk the crew around inside.
+            if !egui_contexts.ctx_mut().wants_keyboard_input() {
+                if keyboard.pressed(KeyCode::KeyW) {
+                    interior.position_offset += actual_forward * move_speed * dt;
+                }
+                if keyboard.pressed(KeyCode::KeyS) {
+                    interior.position_offset -= actual_forward * move_speed * dt;
+                }
+                if keyboard.pressed(KeyCode::KeyA) {
+                    interior.position_offset -= actual_right * move_speed * dt;
+                }
+                if keyboard.pressed(KeyCode::KeyD) {
+                    interior.position_offset += actual_right * move_speed * dt;
+                }
+                if keyboard.pressed(KeyCode::KeyE) || keyboard.pressed(KeyCode::Space) {
+                    interior.position_offset += rocket_up * move_speed * dt;
+                }
+                if keyboard.pressed(KeyCode::KeyQ) || keyboard.pressed(KeyCode::ShiftLeft) {
+                    interior.position_offset -= rocket_up * move_speed * dt;
+                }
             }
             
             let scale = crate::config::SATURN_V_SCALE;

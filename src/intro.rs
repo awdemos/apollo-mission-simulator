@@ -24,11 +24,7 @@ impl Plugin for IntroPlugin {
 struct IntroEntity;
 
 #[derive(Component)]
-struct IntroLine {
-    target_text: String,
-    revealed: usize,
-    timer: Timer,
-}
+struct IntroLine;
 
 #[derive(Resource, Default)]
 struct IntroState {
@@ -45,7 +41,6 @@ const INTRO_LINES: &[&str] = &[
 ];
 
 const INTRO_DURATION_PER_LINE: f32 = 4.0;
-const INTRO_FADE_DURATION: f32 = 1.5;
 
 fn spawn_intro_cinematic(mut commands: Commands, asset_server: Res<AssetServer>) {
     let font = asset_server.load("fonts/FiraSans-Bold.ttf");
@@ -129,11 +124,7 @@ fn spawn_intro_cinematic(mut commands: Commands, asset_server: Res<AssetServer>)
             )
             .with_text_justify(JustifyText::Center),
             IntroEntity,
-            IntroLine {
-                target_text: INTRO_LINES[0].to_string(),
-                revealed: 0,
-                timer: Timer::from_seconds(0.04, TimerMode::Repeating),
-            },
+            IntroLine,
         ))
         .id();
 

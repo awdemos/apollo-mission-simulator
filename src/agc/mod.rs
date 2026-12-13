@@ -430,19 +430,6 @@ fn display_register_to_dsky(reg: &DisplayRegister) -> ([DskyDigit; 5], DskySign)
     (digits, sign)
 }
 
-fn decode_register(value: i32) -> DisplayRegister {
-    let sign = if (value & 0o40000) != 0 { '-' } else { '+' };
-    let mut digits = [0u8; 5];
-    let mut v = value & 0o37777;
-    
-    for i in (0..5).rev() {
-        digits[i] = (v % 10) as u8;
-        v /= 10;
-    }
-    
-    DisplayRegister { sign, digits }
-}
-
 fn debug_agc_dsky_sync(
     state: Res<AgcState>,
     dsky_query: Query<&DskyDisplay>,

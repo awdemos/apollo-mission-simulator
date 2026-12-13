@@ -742,13 +742,6 @@ fn update_usb_multiplexer(
 // UTILITY FUNCTIONS
 // =============================================================================
 
-pub fn format_met(seconds: f64) -> String {
-    let hours = (seconds / 3600.0) as u32;
-    let minutes = ((seconds % 3600.0) / 60.0) as u32;
-    let secs = (seconds % 60.0) as u32;
-    format!("{:03}:{:02}:{:02}", hours, minutes, secs)
-}
-
 pub fn ground_station_name(station: GroundStation) -> &'static str {
     match station {
         GroundStation::Houston => "Manned Spacecraft Center (Houston)",

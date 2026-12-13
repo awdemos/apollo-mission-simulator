@@ -638,7 +638,7 @@ fn spawn_launch_complex(
             (10.6, 4.90, 0.18, "Arm 9: Emergency egress"),
         ];
 
-        for (idx, (arm_y, arm_length, arm_width, _name)) in arm_data.iter().enumerate() {
+        for (_idx, (arm_y, arm_length, arm_width, _name)) in arm_data.iter().enumerate() {
             let arm_thickness = 0.07_f32;
             let arm_mesh = meshes.add(Cuboid::new(*arm_length, arm_thickness, *arm_width));
             let truss_len = arm_length * 0.45;
@@ -653,7 +653,6 @@ fn spawn_launch_complex(
                     ..default()
                 },
                 crate::spacecraft::SwingArm {
-                    arm_index: idx as u32,
                     retracted: 0.0,
                     tower_offset: tower_offset_x,
                     arm_length: *arm_length,

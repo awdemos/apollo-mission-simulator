@@ -351,7 +351,7 @@ fn dsky_key_type_to_virtual(key_type: DskyKeyType) -> Option<DskyKey> {
         DskyKeyType::Number(9) => Some(DskyKey::Nine),
         DskyKeyType::Clear => Some(DskyKey::Clear),
         DskyKeyType::Enter => Some(DskyKey::Enter),
-        DskyKeyType::KeyRel => Some(DskyKey::Proceed),
+        DskyKeyType::KeyRel => Some(DskyKey::KeyRel),
         DskyKeyType::Reset => Some(DskyKey::Reset),
         DskyKeyType::Pro => Some(DskyKey::Proceed),
         _ => None,

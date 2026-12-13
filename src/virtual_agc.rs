@@ -367,14 +367,11 @@ impl VirtualAgc {
     /// 0432 mask write.
     pub fn queue_key(&mut self, key: DskyKey) {
         let mut inner = self.lock_inner();
-        let (channel, value) = match key {
-            DskyKey::Proceed => (AgcChannel::DskyPro as i32, PRO_PRESSED),
-            _ => (AgcChannel::DskyKeyboard as i32, key as i32),
-        };
+        let value = key_to_channel_value(key);
         if matches!(key, DskyKey::Proceed) {
             inner.pro_pressed = true;
         }
-        unsafe { agc_bridge_queue_input(inner.state.0, channel, value) };
+        unsafe { agc_bridge_queue_input(inner.state.0, key_channel(key), value) };
     }
 
     /// Drain the engine's output ring into the DSKY tracker and release the
@@ -461,28 +458,64 @@ pub enum AgcChannel {
     Thrust = 0o55,
 }
 
+/// DSKY keypresses, valued with the decimal channel-015 keycodes yaDSKY2
+/// actually sends (yaDSKY2.cpp OutputKeycode call sites). The previous
+/// table was octal-shifted garbage for most keys: e.g. Reset=0o31=25 would
+/// have been delivered as KEY REL, and agc_engine.c WriteIO (~586) even
+/// special-cases ch 015/016 value 0o22 (=18 dec, RSET) to clear the RESTART
+/// light — which the old table could never produce.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DskyKey {
-    Verb = 0o21,
-    Noun = 0o22,
-    Plus = 0o25,
-    Minus = 0o26,
-    Zero = 0o20,
-    One = 0o01,
-    Two = 0o02,
-    Three = 0o03,
-    Four = 0o04,
-    Five = 0o05,
-    Six = 0o06,
-    Seven = 0o07,
-    Eight = 0o10,
-    Nine = 0o11,
-    Clear = 0o23,
-    Enter = 0o24,
-    Reset = 0o31,
-    Proceed = 0o27,
+    /// yaDSKY2.cpp ~529 (OutputVerb).
+    Verb = 17,
+    /// ~546 (OutputNoun).
+    Noun = 31,
+    /// ~557 (OutputPlus).
+    Plus = 26,
+    /// ~568 (OutputMinus).
+    Minus = 27,
+    /// ~587 (OutputZero).
+    Zero = 16,
+    /// Digits 1-9 send their own value (~606-742).
+    One = 1,
+    Two = 2,
+    Three = 3,
+    Four = 4,
+    Five = 5,
+    Six = 6,
+    Seven = 7,
+    Eight = 8,
+    Nine = 9,
+    /// ~751 (on_ClrButton_pressed). NOTE: the audit claimed yaDSKY2 has no
+    /// CLR on ch 015 — that does not reproduce; the button exists and sends
+    /// 30. The old table's 0o23=19 was simply wrong.
+    Clear = 30,
+    /// ~961 (on_EntrButton_pressed).
+    Enter = 28,
+    /// ~950 (on_KeyRelButton_pressed). The old table conflated KEY REL with
+    /// PRO (both mapped to DskyKey::Proceed).
+    KeyRel = 25,
+    /// ~972 (on_RsetButton_pressed); 18 dec = 0o22, the value
+    /// agc_engine.c WriteIO treats as restart.
+    Reset = 18,
+    /// PRO is NOT a channel-015 keycode: yaDSKY2 OutputPro (~2175) drives
+    /// channel 032 bit 020000 (with the channel 0432 mask write). Sentinel
+    /// value; VirtualAgc::queue_key routes this to channel 032 instead.
+    Proceed = 0,
 }
 
+/// Channel a keypress is delivered on (PRO is the odd one out).
+pub fn key_channel(key: DskyKey) -> i32 {
+    match key {
+        DskyKey::Proceed => AgcChannel::DskyPro as i32,
+        _ => AgcChannel::DskyKeyboard as i32,
+    }
+}
+
+/// Value written to the key's channel.
 pub fn key_to_channel_value(key: DskyKey) -> i32 {
-    key as i32
+    match key {
+        DskyKey::Proceed => PRO_PRESSED,
+        _ => key as i32,
+    }
 }

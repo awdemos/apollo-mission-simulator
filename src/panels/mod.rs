@@ -50,9 +50,6 @@ pub enum PanelInteraction {
 pub struct PanelSwitch {
     pub id: SwitchId,
     pub state: SwitchState,
-    pub label: String,
-    pub target_system: SystemTarget,
-    pub position: Vec3,
     pub rotation_axis: Vec3,
     pub hit_radius: f32,
 }
@@ -71,10 +68,6 @@ pub struct DskyDisplay {
     pub comp_acty: bool,
     pub comp_acty_timer: f32,
     pub lights: DskyStatusLights,
-    pub keyboard_buffer: Vec<DskyKeyType>,
-    pub entering_verb: bool,
-    pub entering_noun: bool,
-    pub enter_mode: DskyEnterMode,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,14 +82,6 @@ pub enum DskySign {
     Blank,
     Plus,
     Minus,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DskyEnterMode {
-    Idle,
-    EnteringVerb,
-    EnteringNoun,
-    EnteringData,
 }
 
 #[derive(Component, Debug, Clone)]
@@ -128,10 +113,6 @@ impl Default for DskyDisplay {
             comp_acty: false,
             comp_acty_timer: 0.0,
             lights: DskyStatusLights::default(),
-            keyboard_buffer: Vec::new(),
-            entering_verb: false,
-            entering_noun: false,
-            enter_mode: DskyEnterMode::Idle,
         }
     }
 }
@@ -219,9 +200,6 @@ pub enum SwitchState {
 pub struct CircuitBreaker {
     pub id: BreakerId,
     pub closed: bool,
-    pub label: String,
-    pub target_system: SystemTarget,
-    pub amp_rating: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -282,10 +260,7 @@ pub enum BreakerId {
 #[derive(Component, Debug, Clone)]
 pub struct PushButton {
     pub id: ButtonId,
-    pub label: String,
-    pub target_system: SystemTarget,
     pub pressed: bool,
-    pub momentary: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -315,8 +290,6 @@ pub struct RotarySwitch {
     pub id: RotaryId,
     pub position: u8,
     pub num_positions: u8,
-    pub labels: Vec<String>,
-    pub target_system: SystemTarget,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -334,12 +307,10 @@ pub enum RotaryId {
 
 #[derive(Component, Debug, Clone)]
 pub struct PanelLight {
-    pub label: String,
     pub lit: bool,
     pub color: LightColor,
     pub blink: bool,
     pub blink_timer: f32,
-    pub target_system: SystemTarget,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -349,18 +320,6 @@ pub enum LightColor {
     Amber,
     Red,
     Blue,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SystemTarget {
-    Electrical,
-    Rcs,
-    Sps,
-    LifeSupport,
-    Guidance,
-    Communications,
-    Propulsion,
-    None,
 }
 
 #[derive(Component, Debug, Clone, Copy)]
@@ -386,68 +345,11 @@ pub enum DskyKeyType {
 pub struct InteractivePanel;
 
 #[derive(Component, Debug, Clone)]
-pub struct FdaiDisplay {
-    pub roll_degrees: f32,
-    pub pitch_degrees: f32,
-    pub yaw_degrees: f32,
-    pub roll_error: f32,
-    pub pitch_error: f32,
-    pub yaw_error: f32,
-    pub roll_rate: f32,
-    pub pitch_rate: f32,
-    pub yaw_rate: f32,
-    pub error_scale: FdaiErrorScale,
-    pub rate_scale: FdaiRateScale,
-    pub source: FdaiSource,
-    pub gimbal_lock_warning: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FdaiErrorScale {
-    Narrow,
-    Wide,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FdaiRateScale {
-    Low,
-    High,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FdaiSource {
-    Imu,
-    Gdc,
-    AttSet,
-}
-
-impl Default for FdaiDisplay {
-    fn default() -> Self {
-        Self {
-            roll_degrees: 0.0,
-            pitch_degrees: 0.0,
-            yaw_degrees: 0.0,
-            roll_error: 0.0,
-            pitch_error: 0.0,
-            yaw_error: 0.0,
-            roll_rate: 0.0,
-            pitch_rate: 0.0,
-            yaw_rate: 0.0,
-            error_scale: FdaiErrorScale::Narrow,
-            rate_scale: FdaiRateScale::Low,
-            source: FdaiSource::Imu,
-            gimbal_lock_warning: false,
-        }
-    }
-}
-
-#[derive(Component, Debug, Clone)]
 pub struct EventTimer {
     pub minutes: u8,
     pub seconds: u8,
     pub counting: bool,
     pub count_up: bool,
-    pub auto_start_at_liftoff: bool,
 }
 
 impl Default for EventTimer {
@@ -457,120 +359,15 @@ impl Default for EventTimer {
             seconds: 0,
             counting: false,
             count_up: true,
-            auto_start_at_liftoff: true,
         }
     }
 }
 
-#[derive(Component, Debug, Clone)]
-pub struct RotationalHandController {
-    pub pitch_deflection: f32,
-    pub yaw_deflection: f32,
-    pub roll_deflection: f32,
-    pub breakout_switches_active: [bool; 6],
-    pub direct_switches_active: [bool; 6],
-    pub powered: bool,
-    pub mode: RhcMode,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RhcMode {
-    Normal,
-    Direct,
-    Off,
-}
-
-#[derive(Component, Debug, Clone)]
-pub struct TranslationalHandController {
-    pub x_deflection: f32,
-    pub y_deflection: f32,
-    pub z_deflection: f32,
-    pub powered: bool,
-    pub locked: bool,
-}
-
-/// LCD-style digital display for telemetry, GET, and other readouts.
-/// Renders as an emissive rectangular panel with 7-segment-style digits.
-#[derive(Component, Debug, Clone)]
-pub struct LcdDisplay {
-    pub label: String,
-    pub value: String,
-    pub unit: String,
-    pub width: usize,
-    pub digits: Vec<u8>,
-    pub decimal_places: u8,
-    pub blink: bool,
-    pub blink_state: bool,
-}
-
-impl Default for LcdDisplay {
-    fn default() -> Self {
-        Self {
-            label: String::new(),
-            value: String::new(),
-            unit: String::new(),
-            width: 6,
-            digits: vec![10; 6],
-            decimal_places: 0,
-            blink: false,
-            blink_state: false,
-        }
-    }
-}
-
-/// Paper tape teleprinter for recording events, commands, and telemetry.
-/// Simulates the ASR-33 or similar teletype used in Apollo mission control
-/// and onboard recording systems.
-#[derive(Component, Debug, Clone)]
-pub struct PaperTapeMachine {
-    pub lines: Vec<String>,
-    pub max_lines: usize,
-    pub chars_per_line: usize,
-    pub auto_scroll: bool,
-    pub printing: bool,
-    pub print_buffer: String,
-    pub print_speed: f32,
-    pub print_timer: f32,
-}
-
-impl Default for PaperTapeMachine {
-    fn default() -> Self {
-        Self {
-            lines: Vec::new(),
-            max_lines: 24,
-            chars_per_line: 72,
-            auto_scroll: true,
-            printing: false,
-            print_buffer: String::new(),
-            print_speed: 10.0,
-            print_timer: 0.0,
-        }
-    }
-}
-
-/// Period-accurate electrical connector for Apollo spacecraft.
-/// Models MIL-DTL-5015 and MIL-DTL-26482 series connectors with
-/// correct shell sizes, pin counts, and materials.
-#[derive(Component, Debug, Clone)]
-pub struct ElectricalConnector {
-    pub part_number: String,
-    pub connector_type: ConnectorType,
-    pub shell_size: u8,
-    pub pin_count: u16,
-    pub pins_occupied: u16,
-    pub mated: bool,
-    pub label: String,
-    pub target_system: SystemTarget,
-    pub shell_diameter_mm: f32,
-    pub length_mm: f32,
-}
-
+/// Connector series for the historical connector catalog below.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnectorType {
     /// MIL-DTL-5015 series, general purpose circular
     MilDtl5015,
-    /// MIL-DTL-26482 series I, miniature bayonet-lock
-    MilDtl26482,
     /// CSM umbilical interface connector
     CsmUmbilical,
     /// Custom or specialized connector
@@ -578,18 +375,14 @@ pub enum ConnectorType {
 }
 
 /// Standard Apollo Block II CSM electrical connectors with
-/// historically accurate part numbers and pin counts.
+/// historically accurate part numbers and pin counts. The tuple data feeds
+/// the connector geometry in spawn_electrical_connectors.
 pub mod connectors {
     use super::*;
 
     /// IMU power/data connector, MIL-DTL-5015 shell size 18
     pub const IMU_32PIN: (&str, ConnectorType, u8, u16, f32, f32) = (
         "MS3126F-18-32S", ConnectorType::MilDtl5015, 18, 32, 33.3, 45.0
-    );
-
-    /// IMU alternate connector, higher density
-    pub const IMU_61PIN: (&str, ConnectorType, u8, u16, f32, f32) = (
-        "MD53-06E15-61S1", ConnectorType::MilDtl26482, 15, 61, 28.0, 40.0
     );
 
     /// CDU (Coupling Data Unit) connector
@@ -931,9 +724,6 @@ fn spawn_left_panel_switches(
             PanelSwitch {
                 id: def.id.clone(),
                 state: def.state,
-                label: def.label.to_string(),
-                target_system: def.target,
-                position: world_pos,
                 rotation_axis: panel_rotation * Vec3::Z,
                 hit_radius: 0.04,
             },
@@ -991,9 +781,6 @@ fn spawn_right_panel_switches(
             PanelSwitch {
                 id: def.id.clone(),
                 state: def.state,
-                label: def.label.to_string(),
-                target_system: def.target,
-                position: world_pos,
                 rotation_axis: panel_rotation * Vec3::Z,
                 hit_radius: 0.04,
             },
@@ -1011,12 +798,10 @@ fn spawn_right_panel_switches(
                     ..default()
                 },
                 PanelLight {
-                    label: format!("{} STATUS", def.label),
                     lit: true,
                     color: LightColor::Green,
                     blink: false,
                     blink_timer: 0.0,
-                    target_system: def.target,
                 },
             ));
         }
@@ -1066,9 +851,6 @@ fn spawn_overhead_breakers(
             CircuitBreaker {
                 id: def.id.clone(),
                 closed: true,
-                label: def.label.to_string(),
-                target_system: def.target,
-                amp_rating: def.amps,
             },
             InteractivePanel,
         ));
@@ -1107,12 +889,10 @@ fn spawn_main_panel_indicators(
                 ..default()
             },
             PanelLight {
-                label: def.label.to_string(),
                 lit: false,
                 color: def.color,
                 blink: def.blink,
                 blink_timer: 0.0,
-                target_system: def.target,
             },
         ));
     }
@@ -1152,12 +932,6 @@ fn update_comp_acty_timer(
 
 
 
-#[derive(Component, Debug, Clone)]
-pub struct ComputeModule {
-    pub name: String,
-    pub system: SystemTarget,
-}
-
 pub fn spawn_electrical_connectors(
     parent: &mut ChildBuilder,
     meshes: &mut Assets<Mesh>,
@@ -1191,17 +965,17 @@ pub fn spawn_electrical_connectors(
     let umbilical_mesh = meshes.add(Cylinder::new(0.15, 0.08));
 
     let modules = [
-        ("IMU", Vec3::new(-0.25, 0.22, 0.62), imu_mesh.clone(), SystemTarget::Guidance, connectors::IMU_32PIN, Vec3::new(0.0, 0.10, 0.0)),
-        ("AGC", Vec3::new(0.0, 0.20, 0.60), chassis_mesh.clone(), SystemTarget::Guidance, connectors::AGC_91PIN, Vec3::new(0.0, 0.10, 0.12)),
-        ("CDU", Vec3::new(0.25, 0.22, 0.62), chassis_mesh.clone(), SystemTarget::Guidance, connectors::CDU_300PIN, Vec3::new(0.0, 0.10, 0.12)),
-        ("PSA", Vec3::new(-0.35, 0.18, 0.55), chassis_mesh.clone(), SystemTarget::Electrical, connectors::PSA_1304PIN, Vec3::new(0.0, 0.10, 0.12)),
-        ("S-Band", Vec3::new(0.65, 0.35, 0.15), radio_mesh.clone(), SystemTarget::Communications, connectors::SBAND_XMIT, Vec3::new(0.0, 0.0, 0.10)),
-        ("ECS", Vec3::new(-0.55, 0.30, 0.25), ecs_mesh.clone(), SystemTarget::LifeSupport, connectors::ECS_CONNECTOR, Vec3::new(0.0, 0.12, 0.0)),
-        ("Umbilical PWR", Vec3::new(0.0, 0.12, -0.35), umbilical_mesh.clone(), SystemTarget::Electrical, connectors::UMBILICAL_POWER, Vec3::new(0.0, 0.04, 0.0)),
-        ("Umbilical SIG", Vec3::new(0.15, 0.12, -0.33), umbilical_mesh.clone(), SystemTarget::Electrical, connectors::UMBILICAL_SIGNAL, Vec3::new(0.0, 0.04, 0.0)),
+        ("IMU", Vec3::new(-0.25, 0.22, 0.62), imu_mesh.clone(), connectors::IMU_32PIN, Vec3::new(0.0, 0.10, 0.0)),
+        ("AGC", Vec3::new(0.0, 0.20, 0.60), chassis_mesh.clone(), connectors::AGC_91PIN, Vec3::new(0.0, 0.10, 0.12)),
+        ("CDU", Vec3::new(0.25, 0.22, 0.62), chassis_mesh.clone(), connectors::CDU_300PIN, Vec3::new(0.0, 0.10, 0.12)),
+        ("PSA", Vec3::new(-0.35, 0.18, 0.55), chassis_mesh.clone(), connectors::PSA_1304PIN, Vec3::new(0.0, 0.10, 0.12)),
+        ("S-Band", Vec3::new(0.65, 0.35, 0.15), radio_mesh.clone(), connectors::SBAND_XMIT, Vec3::new(0.0, 0.0, 0.10)),
+        ("ECS", Vec3::new(-0.55, 0.30, 0.25), ecs_mesh.clone(), connectors::ECS_CONNECTOR, Vec3::new(0.0, 0.12, 0.0)),
+        ("Umbilical PWR", Vec3::new(0.0, 0.12, -0.35), umbilical_mesh.clone(), connectors::UMBILICAL_POWER, Vec3::new(0.0, 0.04, 0.0)),
+        ("Umbilical SIG", Vec3::new(0.15, 0.12, -0.33), umbilical_mesh.clone(), connectors::UMBILICAL_SIGNAL, Vec3::new(0.0, 0.04, 0.0)),
     ];
 
-    for (name, pos, mesh, system, (part_number, conn_type, shell_size, pin_count, shell_dia_mm, length_mm), conn_offset) in modules {
+    for (_name, pos, mesh, (_part_number, _conn_type, _shell_size, _pin_count, shell_dia_mm, length_mm), conn_offset) in modules {
         let shell_radius = shell_dia_mm / 1000.0 * 0.5;
         let shell_length = length_mm / 1000.0;
         let shell_mesh = meshes.add(Cylinder::new(shell_radius, shell_length));
@@ -1216,10 +990,6 @@ pub fn spawn_electrical_connectors(
                 transform: Transform::from_translation(pos),
                 ..default()
             },
-            ComputeModule {
-                name: name.to_string(),
-                system,
-            },
         )).with_children(|module_parent| {
             module_parent.spawn((
                 PbrBundle {
@@ -1228,18 +998,6 @@ pub fn spawn_electrical_connectors(
                     transform: Transform::from_translation(conn_offset)
                         .with_rotation(connector_rotation),
                     ..default()
-                },
-                ElectricalConnector {
-                    part_number: part_number.to_string(),
-                    connector_type: conn_type,
-                    shell_size,
-                    pin_count,
-                    pins_occupied: pin_count,
-                    mated: true,
-                    label: format!("{} ({}-pin)", part_number, pin_count),
-                    target_system: system,
-                    shell_diameter_mm: shell_dia_mm,
-                    length_mm,
                 },
             ));
 

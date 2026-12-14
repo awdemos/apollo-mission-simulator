@@ -26,6 +26,8 @@ mod staging_animation;
 mod damage;
 mod effects;
 mod cm_equipment;
+#[cfg(test)]
+mod runtime_playthrough;
 
 use bevy::prelude::*;
 use bevy_egui::EguiContexts;

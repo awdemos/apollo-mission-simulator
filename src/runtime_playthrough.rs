@@ -353,3 +353,54 @@ fn nominal_apollo11_playthrough_from_pad_to_orbit() {
     );
     assert!(ship.altitude > 0.0, "the stack must have left the pad");
 }
+#[test]
+fn apollo13_o2_explosion_fires_once_under_full_stack() {
+    let mut app = boot_to_ingame();
+
+    // Move the mission state to the crisis point the README promises:
+    // MET 55:00:00, standing on the "Houston, we have a problem!" step.
+    {
+        let mut mission = app.world_mut().resource_mut::<MissionState>();
+        mission.mission_id = "apollo13".to_string();
+        mission.phase_index = 2; // CRISIS phase
+        mission.step_index = 0; // -> action "explosion"
+        mission.mission_time = 198_000.0;
+    }
+    app.update();
+
+    let mission = app.world().resource::<MissionState>();
+    let messages: Vec<&str> = mission
+        .log
+        .iter()
+        .map(|entry| entry.message.as_str())
+        .collect();
+    assert!(messages.contains(&"MAYDAY! O2 tank 2 has exploded!"));
+    assert!(messages.contains(&"Main Bus B offline - Fuel Cell 1 failed"));
+    assert_eq!(
+        mission.step_index, 1,
+        "auto-fire must advance the on-screen checklist like EXECUTE"
+    );
+
+    // The damage landed on the real CSM systems entity.
+    let csm = first::<crate::systems::csm::CommandServiceModule>(
+        &mut app,
+        "CommandServiceModule",
+    );
+    assert!(
+        !csm.electrical.main_bus_b,
+        "the explosion must knock out Main Bus B"
+    );
+
+    // Later frames must not re-fire (the timeline's handled set).
+    for _ in 0..5 {
+        app.update();
+    }
+    let explosions = app
+        .world()
+        .resource::<FiredActions>()
+        .0
+        .iter()
+        .filter(|action| *action == "explosion")
+        .count();
+    assert_eq!(explosions, 1, "the O2 explosion must fire exactly once");
+}

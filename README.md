@@ -1,5 +1,7 @@
 # Apollo Mission Simulator
 
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/awdemos)
+
 An early-stage 3D Apollo mission simulator written in Rust with the Bevy game engine. It models a Command Module (CM) interior with clickable panels, runs the original Apollo Guidance Computer flight software through the yaAGC emulator, and propagates the spacecraft with Keplerian orbital mechanics.
 
 > **WARNING: Very early, buggy experience awaits.**
